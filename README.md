@@ -37,6 +37,38 @@ flowchart LR
     Home <-->|"Live Catalog JSON"| Nest["NestJS Catalog API (:8201)"]
 ```
 
+### System Data Handling Workflow
+
+```mermaid
+sequenceDiagram
+    actor Buyer as Buyer / SME Customer
+    participant UI as Marketfront (Next.js 16)
+    participant State as Client State (Filter/Cart/Estimator)
+    participant API as NestJS Catalog API (:8201)
+    participant Mail as Email / Contact Form
+
+    Buyer->>UI: Open http://localhost:3000/
+    UI->>API: GET /api/v1/products
+    alt API Online
+        API-->>UI: { storage: "mongodb" | "memory-fallback", data[11] }
+    else API Offline
+        UI-->>State: Use Static Snapshot Fallback
+    end
+    UI->>State: Sync Category Pills, Search, Sort & Rating Filters
+    Buyer->>UI: Click "Cek Harga" on Service Card
+    UI->>State: Load Per-Product Profile (serviceEstimatorConfig)
+    Buyer->>UI: Toggle Features & Faster Delivery (+25%)
+    State-->>UI: Recompute Total IDR + Working Days (useMemo)
+    alt Add to Cart
+        UI->>State: Append Custom Estimate Item (unique slug)
+        State-->>UI: Update Cart Badge & Slide-Over Drawer
+    else Copy Summary
+        UI-->>Buyer: Copy Formatted Estimate to Clipboard
+    else Discuss Now
+        UI->>Mail: Open Pre-filled Inquiry (Service, Features, Price, ETA)
+    end
+```
+
 ---
 
 ## Key Features

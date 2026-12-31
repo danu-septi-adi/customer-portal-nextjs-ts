@@ -3,6 +3,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import ServiceEstimator from './ServiceEstimator';
 import { PRODUCT_ESTIMATORS } from './serviceEstimatorConfig';
+import ChatDrawer, { type ChatTarget } from './ChatDrawer';
+import CreateStoreModal, { type StoreSummary } from './CreateStoreModal';
 import {
   IconArrowRight,
   IconBuilding,
@@ -13,6 +15,7 @@ import {
   IconExternal,
   IconEye,
   IconGrid,
+  IconMessage,
   IconPlus,
   IconReset,
   IconSearch,
@@ -40,14 +43,33 @@ export interface Product {
   image: string;
   externalUrl: string;
   featured: boolean;
+  storeId?: string;
+  storeName?: string;
+  isOfficial?: boolean;
+}
+
+interface AiRec {
+  slug: string;
+  name: string;
+  category: string;
+  price: number;
+  isFree: boolean;
+  rating: number;
+  storeId: string;
+  storeName: string;
+  isOfficial: boolean;
+  score: number;
+  reason: string;
 }
 
 const API_BASE = process.env.NEXT_PUBLIC_CATALOG_API_URL || 'http://localhost:8201';
 const SEARCH_API = process.env.NEXT_PUBLIC_SEARCH_API_URL || 'http://localhost:8503';
+const AI_API = process.env.NEXT_PUBLIC_ANALYTICS_API_URL || 'http://localhost:8404';
 const DEFAULT_SETTINGS = {
   mode: 'standalone' as 'standalone' | 'integrated',
   catalogApi: API_BASE,
   searchApi: SEARCH_API,
+  aiApi: AI_API,
   dashboardUrl: 'http://localhost:5173/',
   companyUrl: 'http://localhost:8082/',
 };
@@ -67,6 +89,9 @@ const friendlyCategory = (cat: string) => CATEGORY_LABELS[cat] || cat;
 
 export default function MarketplaceClient({ initialProducts }: { initialProducts: Product[] }) {
   const [products, setProducts] = useState<Product[]>(initialProducts);
+  const [stores, setStores] = useState<StoreSummary[]>([]);
+  const [selectedStore, setSelectedStore] = useState<string>('all');
+  const [visibleLimit, setVisibleLimit] = useState<number>(18);
   const [storage, setStorage] = useState<string>('loading');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
@@ -80,7 +105,69 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
   const [cart, setCart] = useState<{ product: Product; qty: number }[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [storeModalOpen, setStoreModalOpen] = useState(false);
+  const [chatTarget, setChatTarget] = useState<ChatTarget | null>(null);
+  const [aiRecs, setAiRecs] = useState<AiRec[]>([]);
+  const [aiPersonalized, setAiPersonalized] = useState(false);
+  const [guestId, setGuestId] = useState('guest');
   const [cfg, setCfg] = useState(DEFAULT_SETTINGS);
+
+  useEffect(() => {
+    try {
+      let sid = localStorage.getItem('cg_guest_id');
+      if (!sid) {
+        sid = `guest-${Math.random().toString(36).slice(2, 10)}`;
+        localStorage.setItem('cg_guest_id', sid);
+      }
+      setGuestId(sid);
+    } catch {}
+  }, []);
+
+  const trackAi = (evt: { eventType: string; category?: string; storeId?: string; query?: string; productSlug?: string }) => {
+    fetch(`${cfg.aiApi}/api/v1/ai/track`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId: guestId, ...evt }),
+    })
+      .then(() => fetchAiRecs())
+      .catch(() => {});
+  };
+
+  const fetchAiRecs = () => {
+    fetch(`${cfg.aiApi}/api/v1/ai/recommendations?sessionId=${encodeURIComponent(guestId)}&limit=4`)
+      .then((r) => r.json())
+      .then((json) => {
+        if (Array.isArray(json.data)) {
+          setAiRecs(json.data);
+          setAiPersonalized(Boolean(json.personalized));
+        }
+      })
+      .catch(() => {});
+  };
+
+  const refreshCatalog = () => {
+    fetch(`${cfg.catalogApi}/api/v1/stores`)
+      .then((r) => r.json())
+      .then((json) => {
+        if (Array.isArray(json.data)) setStores(json.data);
+      })
+      .catch(() => {});
+    fetch(`${cfg.catalogApi}/api/v1/products`)
+      .then((res) => res.json())
+      .then((json) => {
+        if (Array.isArray(json.data) && json.data.length > 0) {
+          setProducts(json.data);
+          setStorage(json.storage || 'api');
+        }
+      })
+      .catch(() => setStorage('offline-fallback'));
+  };
+
+  useEffect(() => {
+    refreshCatalog();
+    fetchAiRecs();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cfg.catalogApi, cfg.aiApi, guestId]);
 
   useEffect(() => {
     try {
@@ -124,17 +211,18 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
     };
   }, [search, cfg.searchApi]);
 
-  useEffect(() => {
-    fetch(`${cfg.catalogApi}/api/v1/products`)
-      .then((res) => res.json())
-      .then((json) => {
-        if (Array.isArray(json.data) && json.data.length > 0) {
-          setProducts(json.data);
-          setStorage(json.storage || 'api');
-        }
-      })
-      .catch(() => setStorage('offline-fallback'));
-  }, [cfg.catalogApi]);
+  const openChatForProduct = (p: Product, initialText?: string) => {
+    const st = stores.find((s) => s.id === p.storeId);
+    trackAi({ eventType: 'chat', category: p.category, storeId: p.storeId, productSlug: p.slug });
+    setChatTarget({
+      storeId: p.storeId || 'store-official',
+      storeName: p.storeName || st?.name || 'Compastian Official',
+      productSlug: p.slug,
+      productName: p.name,
+      whatsapp: st?.whatsapp || '6281234567890',
+      initialText,
+    });
+  };
 
   const categories = useMemo(
     () => ['All', ...Array.from(new Set(products.map((p) => p.category)))],
@@ -144,20 +232,24 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
   const activeFilterCount =
     (sortBy !== 'featured' ? 1 : 0) +
     (priceRange !== 'all' ? 1 : 0) +
-    (minRating > 0 ? 1 : 0);
+    (minRating > 0 ? 1 : 0) +
+    (selectedStore !== 'all' ? 1 : 0);
 
   const resetFilters = () => {
     setSortBy('featured');
     setPriceRange('all');
     setMinRating(0);
     setCategory('All');
+    setSelectedStore('all');
     setSearch('');
+    setVisibleLimit(18);
   };
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = products.filter((p) => {
       const okCat = category === 'All' || p.category === category;
+      const okStore = selectedStore === 'all' || (p.storeId || 'store-official') === selectedStore;
       const okQ =
         !q ||
         (goSlugs !== null
@@ -165,6 +257,7 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
           : p.name.toLowerCase().includes(q) ||
             p.summary.toLowerCase().includes(q) ||
             p.category.toLowerCase().includes(q) ||
+            (p.storeName || '').toLowerCase().includes(q) ||
             p.techStack.some((t) => t.toLowerCase().includes(q)));
       const okPrice =
         priceRange === 'all' ||
@@ -173,7 +266,7 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
         (priceRange === '1m-3.5m' && !p.isFree && p.price >= 1000000 && p.price <= 3500000) ||
         (priceRange === 'over-3.5m' && !p.isFree && p.price > 3500000);
       const okRating = p.rating >= minRating;
-      return okCat && okQ && okPrice && okRating;
+      return okCat && okStore && okQ && okPrice && okRating;
     });
     return [...list].sort((a, b) => {
       if (sortBy === 'price-asc') return a.price - b.price;
@@ -181,9 +274,11 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
       if (sortBy === 'rating-desc') return b.rating - a.rating;
       if (sortBy === 'name-asc') return a.name.localeCompare(b.name, 'id');
       if (goSlugs !== null) return goSlugs.indexOf(a.slug) - goSlugs.indexOf(b.slug);
-      return Number(b.featured) - Number(a.featured);
+      return Number(Boolean(b.isOfficial)) - Number(Boolean(a.isOfficial)) || Number(b.featured) - Number(a.featured);
     });
-  }, [products, search, category, priceRange, minRating, sortBy, goSlugs]);
+  }, [products, search, category, selectedStore, priceRange, minRating, sortBy, goSlugs]);
+
+  const displayed = useMemo(() => filtered.slice(0, visibleLimit), [filtered, visibleLimit]);
 
   const addToCart = (product: Product) => {
     setCart((prev) => {
@@ -236,6 +331,14 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
               <IconBuilding className="h-3.5 w-3.5" />
               Tentang Kami
             </a>
+            <button
+              type="button"
+              onClick={() => setStoreModalOpen(true)}
+              className="hidden items-center gap-1.5 rounded-full border border-amber-300/35 bg-[#FF6A1A]/15 px-3 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-[#FF6A1A]/25 md:inline-flex"
+            >
+              <IconPlus className="h-3.5 w-3.5" />
+              Buka Toko
+            </button>
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
@@ -308,6 +411,118 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
           </div>
         </div>
       </section>
+
+      {/* Multi-Store Strip (10+ Stores — Official + Merchant Stores) */}
+      {stores.length > 0 && (
+        <section className="mx-auto mt-8 max-w-6xl px-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-[family-name:var(--font-heading)] text-base font-bold text-white">
+                Jelajahi Toko ({stores.length} Toko • {products.length} Produk)
+              </h2>
+              <p className="text-xs text-slate-400">
+                Toko resmi Compastian Official + toko mitra. Mode demo — negosiasi lewat chat.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setStoreModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/35 bg-[#FF6A1A]/15 px-3.5 py-1.5 text-xs font-semibold text-amber-200 hover:bg-[#FF6A1A]/25"
+            >
+              <IconPlus className="h-3.5 w-3.5" />
+              Buat Toko / Tambah Produk
+            </button>
+          </div>
+          <div className="flex gap-2.5 overflow-x-auto pb-2">
+            <button
+              type="button"
+              onClick={() => { setSelectedStore('all'); setVisibleLimit(18); }}
+              className={`shrink-0 rounded-2xl border px-4 py-2.5 text-left text-xs transition ${
+                selectedStore === 'all'
+                  ? 'border-[#FF6A1A] bg-[#FF6A1A]/20 text-white'
+                  : 'border-white/10 bg-white/5 text-slate-300 hover:border-white/25'
+              }`}
+            >
+              <div className="font-bold">Semua Toko</div>
+              <div className="text-[10.5px] text-slate-400">{products.length} produk</div>
+            </button>
+            {stores.map((st) => (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() => {
+                  setSelectedStore(st.id);
+                  setVisibleLimit(18);
+                  trackAi({ eventType: 'store_filter', storeId: st.id });
+                }}
+                className={`shrink-0 rounded-2xl border px-4 py-2.5 text-left text-xs transition ${
+                  selectedStore === st.id
+                    ? 'border-[#FF6A1A] bg-[#FF6A1A]/20 text-white'
+                    : 'border-white/10 bg-white/5 text-slate-300 hover:border-white/25'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 font-bold">
+                  <span className="inline-block h-2 w-2 rounded-full" style={{ background: st.accentColor }} />
+                  {st.name}
+                  {st.isOfficial && (
+                    <span className="rounded bg-[#FF6A1A] px-1.5 py-0.5 text-[9px] font-extrabold text-white">
+                      OFFICIAL
+                    </span>
+                  )}
+                </div>
+                <div className="mt-0.5 text-[10.5px] text-slate-400">
+                  {st.city} • {st.productCount ?? 0} item • ★ {st.rating.toFixed(1)}
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* AI Personalized Recommendations for Guest / Customer */}
+      {aiRecs.length > 0 && (
+        <section className="mx-auto mt-8 max-w-6xl px-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <IconSparkles className="h-4 w-4 text-amber-300" />
+              <h2 className="font-[family-name:var(--font-heading)] text-base font-bold text-white">
+                {aiPersonalized ? 'Rekomendasi AI Berdasarkan Aktivitas Anda' : 'Rekomendasi Pilihan AI'}
+              </h2>
+            </div>
+            <span className="font-[family-name:var(--font-mono)] text-[10px] text-amber-300">
+              FastAPI Guest Recommender
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {aiRecs.map((rec) => {
+              const full = products.find((p) => p.slug === rec.slug);
+              return (
+                <button
+                  key={rec.slug}
+                  type="button"
+                  onClick={() => {
+                    if (full) {
+                      setSelected(full);
+                      trackAi({ eventType: 'view', category: full.category, storeId: full.storeId, productSlug: full.slug });
+                    }
+                  }}
+                  className="cg-glass rounded-2xl p-4 text-left transition hover:-translate-y-0.5"
+                >
+                  <div className="flex items-center justify-between text-[10px] text-amber-300">
+                    <span className="truncate font-semibold">{rec.storeName}</span>
+                    <span className="font-[family-name:var(--font-mono)]">AI {rec.score}%</span>
+                  </div>
+                  <div className="mt-1.5 line-clamp-1 text-sm font-bold text-white">{rec.name}</div>
+                  <div className="mt-1 line-clamp-1 text-[11px] text-slate-400">{rec.reason}</div>
+                  <div className="mt-2 text-xs font-bold text-[#FFB020]">
+                    {formatPrice(rec.price, rec.isFree)}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Search & Category Filters */}
       <section id="katalog" className="mx-auto mt-10 max-w-6xl px-4">
@@ -482,7 +697,7 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
 
         {/* Product Cards Grid */}
         <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((p) => (
+          {displayed.map((p) => (
             <article
               key={p.slug}
               className="cg-glass group flex flex-col overflow-hidden rounded-2xl transition duration-300 hover:-translate-y-1"
@@ -496,11 +711,12 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
               </div>
 
               <div className="flex flex-1 flex-col p-5">
-                <div className="flex items-center justify-between text-xs text-slate-400">
-                  <span className="font-[family-name:var(--font-mono)] uppercase tracking-wider">
-                    {friendlyCategory(p.category)}
+                <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
+                  <span className="truncate font-[family-name:var(--font-mono)] uppercase tracking-wider">
+                    {p.storeName || 'Compastian Official'}
+                    {p.isOfficial && <span className="ml-1.5 text-[#FF6A1A]">• OFFICIAL</span>}
                   </span>
-                  <span className="text-amber-300">★ {p.rating.toFixed(1)}</span>
+                  <span className="shrink-0 text-amber-300">★ {p.rating.toFixed(1)}</span>
                 </div>
 
                 <h2 className="mt-2 font-[family-name:var(--font-heading)] text-lg font-bold text-white">
@@ -537,7 +753,19 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
                   <div className="flex gap-2">
                     <button
                       type="button"
-                      onClick={() => setSelected(p)}
+                      onClick={() => openChatForProduct(p)}
+                      aria-label={`Chat ${p.name}`}
+                      title="Chat & Nego"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-400/25 bg-emerald-500/10 text-emerald-300 transition hover:bg-emerald-500/20"
+                    >
+                      <IconMessage className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelected(p);
+                        trackAi({ eventType: 'view', category: p.category, storeId: p.storeId, productSlug: p.slug });
+                      }}
                       aria-label={`Detail ${p.name}`}
                       title="Detail"
                       className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-slate-200 transition hover:border-white/35 hover:text-white"
@@ -571,6 +799,18 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
             </article>
           ))}
         </div>
+
+        {filtered.length > visibleLimit && (
+          <div className="mt-8 text-center">
+            <button
+              type="button"
+              onClick={() => setVisibleLimit((v) => v + 18)}
+              className="rounded-full border border-white/20 bg-white/5 px-6 py-3 text-xs font-semibold text-white transition hover:border-[#FF6A1A]/60"
+            >
+              Tampilkan Lebih Banyak ({filtered.length - visibleLimit} tersisa)
+            </button>
+          </div>
+        )}
 
         {filtered.length === 0 && (
           <div className="cg-glass mt-8 rounded-2xl p-10 text-center text-slate-400">
@@ -728,6 +968,23 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
           </div>
         </div>
       )}
+
+      <ChatDrawer
+        target={chatTarget}
+        catalogApi={cfg.catalogApi}
+        onClose={() => setChatTarget(null)}
+      />
+
+      <CreateStoreModal
+        open={storeModalOpen}
+        stores={stores}
+        catalogApi={cfg.catalogApi}
+        onClose={() => setStoreModalOpen(false)}
+        onCreated={() => {
+          refreshCatalog();
+          fetchAiRecs();
+        }}
+      />
 
       {/* Slide-over Cart Drawer */}
       {cartOpen && (

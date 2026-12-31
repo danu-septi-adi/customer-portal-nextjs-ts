@@ -89,6 +89,9 @@ sequenceDiagram
 - **Search, Expandable Filter & Sort Panel:**
   - Sort by *Direkomendasikan*, *Termurah*, *Termahal*, *Rating Terbaik*, or *Nama A–Z*.
   - Filter by category, price range (*Gratis*, *Di bawah 1 Jt*, *1 – 3,5 Jt*, *Di atas 3,5 Jt*), and minimum rating (`4.8+`, `4.9+`, `5.0`).
+- **Multi-Store Marketplace (`v0.2.0`):** Browse **`Compastian Official`** + 9 simulated merchant stores (**200 products total**), filter by store, or open **`Buka Toko / Tambah Produk`** modal to create your own store & publish items live.
+- **AI Guest Recommendations (`v0.2.0`):** Tracks anonymous browsing/search/chat activity via **FastAPI (`:8404/api/v1/ai/track`)** to display personalized product recommendations across stores.
+- **In-App Chat & Negotiation Drawer (`v0.2.0`):** Discuss & negotiate directly with each store per product (`ChatDrawer.tsx`), with demo store auto-reply and WhatsApp/Email handoff *(automated Midtrans checkout intentionally deferred until merchant approval)*.
 - **Settings & Dual-Mode GUI (`v0.1.1`):** Gear icon modal in the navbar to switch **`Standalone` / `Integrated`** mode and customize Catalog API (`:8201`), Go Search API (`:8503`), Dashboard, and Company Profile URLs (persisted in `localStorage`).
 - **Lightweight Optical-Glass UI:**
   - Crisp custom monochrome SVG icon set (`src/components/Icons.tsx`) with zero extra icon dependency bloat.

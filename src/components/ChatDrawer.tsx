@@ -31,7 +31,8 @@ export default function ChatDrawer({
 }) {
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState('');
-  const [buyerName, setBuyerName] = useState('Pengunjung');
+  const [role, setRole] = useState<'buyer' | 'seller'>('buyer');
+  const [buyerName, setBuyerName] = useState('Pembeli');
   const [sending, setSending] = useState(false);
 
   const threadId = target ? `${target.storeId}__${target.productSlug}` : '';
@@ -82,7 +83,8 @@ export default function ChatDrawer({
           storeId: target.storeId,
           productSlug: target.productSlug,
           productName: target.productName,
-          senderName: buyerName.trim() || 'Pengunjung',
+          sender: role,
+          senderName: role === 'seller' ? target.storeName : (buyerName.trim() || 'Pembeli'),
           text,
         }),
       });
@@ -94,17 +96,14 @@ export default function ChatDrawer({
       }
     } catch {
       const now = new Date().toISOString();
-      const fallback: ChatMsg[] = [
-        { id: `u-${Date.now()}`, sender: 'buyer', senderName: buyerName || 'Pengunjung', text, createdAt: now },
-        {
-          id: `s-${Date.now()}`,
-          sender: 'seller',
-          senderName: target.storeName,
-          text: `Pesan Anda sudah tersimpan lokal. Lanjutkan diskusi/negosiasi lewat WhatsApp atau Email ya.`,
-          createdAt: now,
-        },
-      ];
-      const next = [...messages, ...fallback];
+      const localMsg: ChatMsg = {
+        id: `local-${Date.now()}`,
+        sender: role,
+        senderName: role === 'seller' ? target.storeName : (buyerName.trim() || 'Pembeli'),
+        text,
+        createdAt: now,
+      };
+      const next = [...messages, localMsg];
       setMessages(next);
       try { localStorage.setItem(`cg_chat_${threadId}`, JSON.stringify(next)); } catch {}
     } finally {
@@ -112,10 +111,11 @@ export default function ChatDrawer({
     }
   };
 
+  const safeDigits = (target.whatsapp || '6281234567890').replace(/\D/g, '') || '6281234567890';
   const waText = encodeURIComponent(
     `Halo ${target.storeName}, saya ingin lanjut diskusi & nego untuk "${target.productName}".`,
   );
-  const waUrl = `https://wa.me/${target.whatsapp || '6281234567890'}?text=${waText}`;
+  const waUrl = `https://wa.me/${safeDigits}?text=${waText}`;
 
   return (
     <div
@@ -171,17 +171,41 @@ export default function ChatDrawer({
         </div>
 
         <form onSubmit={sendMessage} className="mt-3 space-y-2 border-t border-white/10 pt-3">
-          <input
-            value={buyerName}
-            onChange={(e) => setBuyerName(e.target.value)}
-            placeholder="Nama Anda"
-            className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:border-[#FF6A1A] focus:outline-none"
-          />
+          <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+            <button
+              type="button"
+              onClick={() => setRole('buyer')}
+              className={`rounded-lg border py-1.5 font-semibold transition ${
+                role === 'buyer' ? 'border-[#FF6A1A] bg-[#FF6A1A]/20 text-white' : 'border-white/10 bg-white/5 text-slate-400'
+              }`}
+            >
+              Kirim sebagai Pembeli
+            </button>
+            <button
+              type="button"
+              onClick={() => setRole('seller')}
+              className={`rounded-lg border py-1.5 font-semibold transition ${
+                role === 'seller' ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200' : 'border-white/10 bg-white/5 text-slate-400'
+              }`}
+            >
+              Balas sebagai Penjual
+            </button>
+          </div>
+          {role === 'buyer' && (
+            <input
+              value={buyerName}
+              onChange={(e) => setBuyerName(e.target.value)}
+              placeholder="Nama Pembeli"
+              maxLength={60}
+              className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:border-[#FF6A1A] focus:outline-none"
+            />
+          )}
           <div className="flex gap-2">
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Tulis pesan atau penawaran harga..."
+              maxLength={1000}
+              placeholder={role === 'seller' ? `Balas sebagai ${target.storeName}...` : 'Tulis pertanyaan atau penawaran harga...'}
               className="flex-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs text-white placeholder-slate-400 focus:border-[#FF6A1A] focus:outline-none"
             />
             <button

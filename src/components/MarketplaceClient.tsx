@@ -87,6 +87,12 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 const friendlyCategory = (cat: string) => CATEGORY_LABELS[cat] || cat;
 
+const safeHref = (url?: string): string => {
+  if (!url) return '';
+  const trimmed = url.trim();
+  return trimmed.startsWith('https://') || trimmed.startsWith('http://') || trimmed.startsWith('/') ? trimmed : '';
+};
+
 export default function MarketplaceClient({ initialProducts }: { initialProducts: Product[] }) {
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [stores, setStores] = useState<StoreSummary[]>([]);
@@ -781,6 +787,16 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
                         <IconCalculator className="h-3.5 w-3.5" />
                         Cek Harga
                       </button>
+                    ) : p.isOfficial && (p.isFree || p.price === 0) && safeHref(p.externalUrl) ? (
+                      <a
+                        href={safeHref(p.externalUrl)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="cg-btn-primary inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+                      >
+                        Kunjungi
+                        <IconExternal className="h-3 w-3" />
+                      </a>
                     ) : (
                       <button
                         type="button"
@@ -870,17 +886,28 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
                   {formatPrice(selected.price, selected.isFree)}
                 </span>
                 <div className="flex gap-2">
-                  {selected.externalUrl && (
+                  {safeHref(selected.externalUrl) && (
                     <a
-                      href={selected.externalUrl}
+                      href={safeHref(selected.externalUrl)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 px-4 py-2 text-sm font-medium text-white hover:border-[#FF6A1A]"
                     >
-                      Link Resmi
+                      {selected.isOfficial && (selected.isFree || selected.price === 0) ? 'Buka Landing Page' : 'Link Resmi'}
                       <IconExternal className="h-3.5 w-3.5" />
                     </a>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      openChatForProduct(selected);
+                      setSelected(null);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-2 text-sm font-medium text-emerald-300 hover:bg-emerald-500/20"
+                  >
+                    <IconMessage className="h-4 w-4" />
+                    Chat &amp; Nego
+                  </button>
                   <button
                     type="button"
                     onClick={() => {

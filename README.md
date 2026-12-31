@@ -139,10 +139,31 @@ npm run build
 npm run start -- -p 3000
 ```
 
+### Demo Credentials & Access Guide
+
+No login wall is required to explore the marketplace demo:
+
+| Area | Access / Demo Info |
+| :--- | :--- |
+| **Storefront UI** | Open `http://localhost:3000/` directly (public browsing, guest AI tracking enabled). |
+| **2-Way Chat & Nego** | Click **`Chat & Nego`** on any product card, then toggle **`Kirim sebagai Pembeli`** / **`Balas sebagai Penjual`** to simulate both sides freely. |
+| **Create Store / Product** | Click **`Buka Toko / Tambah Produk`** — submit directly without authentication *(demo mode with strict URL/price/HTML validation)*. |
+| **Settings & Dual-Mode** | Click the gear icon (`⚙`) in the navbar to switch **`Standalone` ↔ `Integrated`** and customize API URLs in `localStorage`. |
+| **Demo Official Store** | `Compastian Official` • WA Demo: `6281234567890` • Email: `halo@compastian.com` |
+| **Simulated Merchant Stores** | 9 ready stores (`store-nusantara-web` … `store-solusi-it`) with 20 products each (WA Demo: `6281200000002`–`6281200000010`). |
+
+> **Note:** Automated Midtrans payment checkout is intentionally deferred until merchant approval — deals are negotiated via 2-way Chat & Nego or WhatsApp/Email handoff.
+
+### SEO, GEO & Brand Assets (`v0.2.2`)
+- **Open Graph (`1200×630`):** `/brand/og-image.jpg` (Obsidian & Solar Copper optical-glass preview)
+- **Icons / Title Logo:** `/favicon.ico` (16/32/48), `/brand/favicon-512.png`, `/apple-touch-icon.png`
+- **GEO & Schema:** `geo.region=ID-JI`, `geo.placename=Surabaya`, JSON-LD `Organization` + `WebSite` (`SearchAction`), `/robots.txt`, `/sitemap.xml`
+
 ### URLs & Env
 - **Storefront:** `http://localhost:3000/`
 - **Catalog API:** `NEXT_PUBLIC_CATALOG_API_URL` (default `http://localhost:8201`)
 - **Go Search API:** `NEXT_PUBLIC_SEARCH_API_URL` (default `http://localhost:8503`)
+- **AI Recommender API:** `NEXT_PUBLIC_AI_API_URL` (default `http://127.0.0.1:8404`)
 
 ## License
 

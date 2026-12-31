@@ -201,30 +201,30 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
           <img
             src="/brand/hero-hq-sunset.webp"
             alt="Compastian Group Headquarters"
-            className="h-[410px] w-full object-cover object-center sm:h-[400px]"
+            className="h-[420px] w-full object-cover object-center sm:h-[400px]"
           />
           <div
-            className="absolute inset-0 flex flex-col justify-center px-6 py-7 sm:px-12 sm:py-0"
+            className="absolute inset-0 flex flex-col justify-center px-5 py-8 sm:px-12 sm:py-0"
             style={{
               background:
-                'linear-gradient(110deg, rgba(7,9,13,0.92) 15%, rgba(7,9,13,0.68) 58%, rgba(255,106,26,0.16) 100%)',
+                'linear-gradient(110deg, rgba(7,9,13,0.94) 20%, rgba(7,9,13,0.72) 60%, rgba(255,106,26,0.16) 100%)',
             }}
           >
-            <span className="mb-3 inline-block w-fit rounded-full border border-amber-300/35 bg-[#FF6A1A]/15 px-3 py-1 font-[family-name:var(--font-mono)] text-[11px] font-semibold uppercase tracking-widest text-amber-300">
-              Solusi Digital &amp; Aplikasi Siap Pakai
+            <span className="mb-3 inline-block w-fit whitespace-nowrap rounded-full border border-amber-300/35 bg-[#FF6A1A]/15 px-3 py-1 font-[family-name:var(--font-mono)] text-[10px] font-semibold uppercase tracking-widest text-amber-300 sm:text-[11px]">
+              Solusi Digital Siap Pakai
             </span>
-            <h1 className="max-w-2xl font-[family-name:var(--font-heading)] text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl">
+            <h1 className="max-w-2xl font-[family-name:var(--font-heading)] text-[26px] font-extrabold leading-[1.15] tracking-tight text-white sm:text-5xl">
               Katalog Produk &amp; Jasa Pembuatan Aplikasi
             </h1>
-            <p className="mt-4 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
+            <p className="mt-3 max-w-xl text-[13.5px] leading-relaxed text-slate-300 sm:mt-4 sm:text-base">
               Pesan pembuatan website, toko online, aplikasi HP, kasir, atau bot Telegram sesuai
               kebutuhan usaha Anda — plus aplikasi gratis seperti <strong>D-Slim</strong>,{' '}
               <strong>TVKu</strong>, dan <strong>Ketuk2x</strong>.
             </p>
-            <div className="mt-6 flex flex-wrap gap-3">
+            <div className="mt-5 flex flex-wrap gap-2.5 sm:mt-6 sm:gap-3">
               <a
                 href="#katalog"
-                className="cg-btn-primary inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold sm:text-sm"
+                className="cg-btn-primary inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold sm:px-5 sm:text-sm"
               >
                 <IconGrid className="h-4 w-4" />
                 Lihat Semua ({products.length})
@@ -232,7 +232,7 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
               <button
                 type="button"
                 onClick={() => setCategory('Layanan & Jasa')}
-                className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-5 py-2.5 text-xs font-semibold text-white backdrop-blur-md transition hover:border-[#FF6A1A]/60 sm:text-sm"
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-white/20 bg-white/5 px-4 py-2.5 text-xs font-semibold text-white backdrop-blur-md transition hover:border-[#FF6A1A]/60 sm:px-5 sm:text-sm"
               >
                 <IconCalculator className="h-4 w-4" />
                 Lihat Jasa &amp; Harga
@@ -252,7 +252,7 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari jasa atau aplikasi (mis. website, toko online, kasir, bot)..."
+                placeholder="Cari jasa atau aplikasi..."
                 className="w-full rounded-xl border border-white/15 bg-white/5 py-3 pl-10 pr-4 text-sm text-white placeholder-slate-400 backdrop-blur-xl focus:border-[#FF6A1A] focus:outline-none"
               />
             </div>
@@ -281,7 +281,7 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
                 key={cat}
                 type="button"
                 onClick={() => setCategory(cat)}
-                className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
+                className={`rounded-full px-3.5 py-2 text-xs font-semibold transition sm:px-4 ${
                   category === cat
                     ? 'cg-btn-primary'
                     : 'border border-white/12 bg-white/5 text-slate-300 hover:border-[#FF6A1A]/50 hover:text-white'

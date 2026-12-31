@@ -95,25 +95,49 @@ sequenceDiagram
 
 ---
 
-## Quick Start (Docker)
+## Setup Tutorial
+
+### Option A — With Docker (Recommended)
+
+**Prerequisites:** Docker Desktop / Docker Engine + Compose v2.
 
 ```bash
-# Ensure shared network exists (once)
+# 1. Clone repo
+git clone https://github.com/danu-septi-adi/customer-portal-nextjs-ts.git
+cd customer-portal-nextjs-ts
+
+# 2. Create shared ecosystem network (once)
 docker network create compastian_mesh
 
-# Build and start Marketfront on port 3000
+# 3. Build and start Marketfront on port 3000
 docker compose up -d --build
+
+# 4. Stop container
+docker compose down
 ```
 
-- **Storefront:** `http://localhost:3000/`
-- **Catalog API:** `NEXT_PUBLIC_CATALOG_API_URL` (default `http://localhost:8201`)
+### Option B — Without Docker (Local Node.js)
 
-## Local Development
+**Prerequisites:** Node.js `20+` (NestJS `:8201` & Go Gin Search `:8503` optional — falls back gracefully to static/local mode).
 
 ```bash
+# 1. Clone & install dependencies
+git clone https://github.com/danu-septi-adi/customer-portal-nextjs-ts.git
+cd customer-portal-nextjs-ts
 npm install
+
+# 2. Development mode
 npm run dev
+
+# 3. Production build & start
+npm run build
+npm run start -- -p 3000
 ```
+
+### URLs & Env
+- **Storefront:** `http://localhost:3000/`
+- **Catalog API:** `NEXT_PUBLIC_CATALOG_API_URL` (default `http://localhost:8201`)
+- **Go Search API:** `NEXT_PUBLIC_SEARCH_API_URL` (default `http://localhost:8503`)
 
 ## License
 

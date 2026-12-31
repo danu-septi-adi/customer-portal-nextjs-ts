@@ -89,6 +89,7 @@ sequenceDiagram
 - **Search, Expandable Filter & Sort Panel:**
   - Sort by *Direkomendasikan*, *Termurah*, *Termahal*, *Rating Terbaik*, or *Nama A–Z*.
   - Filter by category, price range (*Gratis*, *Di bawah 1 Jt*, *1 – 3,5 Jt*, *Di atas 3,5 Jt*), and minimum rating (`4.8+`, `4.9+`, `5.0`).
+- **Settings & Dual-Mode GUI (`v0.1.1`):** Gear icon modal in the navbar to switch **`Standalone` / `Integrated`** mode and customize Catalog API (`:8201`), Go Search API (`:8503`), Dashboard, and Company Profile URLs (persisted in `localStorage`).
 - **Lightweight Optical-Glass UI:**
   - Crisp custom monochrome SVG icon set (`src/components/Icons.tsx`) with zero extra icon dependency bloat.
   - **100% WebP brand & thumbnail assets** (`public/brand/`), uncropped `object-contain` frames, and custom **Obsidian & Solar Copper** cross-browser scrollbars.

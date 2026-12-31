@@ -16,6 +16,7 @@ import {
   IconPlus,
   IconReset,
   IconSearch,
+  IconSettings,
   IconSliders,
   IconSort,
   IconSparkles,
@@ -43,6 +44,13 @@ export interface Product {
 
 const API_BASE = process.env.NEXT_PUBLIC_CATALOG_API_URL || 'http://localhost:8201';
 const SEARCH_API = process.env.NEXT_PUBLIC_SEARCH_API_URL || 'http://localhost:8503';
+const DEFAULT_SETTINGS = {
+  mode: 'standalone' as 'standalone' | 'integrated',
+  catalogApi: API_BASE,
+  searchApi: SEARCH_API,
+  dashboardUrl: 'http://localhost:5173/',
+  companyUrl: 'http://localhost:8082/',
+};
 
 const formatPrice = (price: number, isFree: boolean) =>
   isFree || price === 0 ? 'GRATIS' : `Mulai Rp ${price.toLocaleString('id-ID')}`;
@@ -71,6 +79,21 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
   const [selected, setSelected] = useState<Product | null>(null);
   const [cart, setCart] = useState<{ product: Product; qty: number }[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [cfg, setCfg] = useState(DEFAULT_SETTINGS);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('cg_market_settings');
+      if (raw) setCfg({ ...DEFAULT_SETTINGS, ...JSON.parse(raw) });
+    } catch {}
+  }, []);
+
+  const saveCfg = (next: typeof DEFAULT_SETTINGS) => {
+    setCfg(next);
+    try { localStorage.setItem('cg_market_settings', JSON.stringify(next)); } catch {}
+    setSettingsOpen(false);
+  };
 
   // Sync live relevance search via Go Gin Search API (:8503) when query is typed
   useEffect(() => {
@@ -82,7 +105,7 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
     }
     const ctrl = new AbortController();
     const timer = setTimeout(() => {
-      fetch(`${SEARCH_API}/api/v1/search?q=${encodeURIComponent(q)}&size=50`, { signal: ctrl.signal })
+      fetch(`${cfg.searchApi}/api/v1/search?q=${encodeURIComponent(q)}&size=50`, { signal: ctrl.signal })
         .then((r) => r.json())
         .then((json) => {
           if (Array.isArray(json.hits)) {
@@ -99,10 +122,10 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
       clearTimeout(timer);
       ctrl.abort();
     };
-  }, [search]);
+  }, [search, cfg.searchApi]);
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/v1/products`)
+    fetch(`${cfg.catalogApi}/api/v1/products`)
       .then((res) => res.json())
       .then((json) => {
         if (Array.isArray(json.data) && json.data.length > 0) {
@@ -111,7 +134,7 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
         }
       })
       .catch(() => setStorage('offline-fallback'));
-  }, []);
+  }, [cfg.catalogApi]);
 
   const categories = useMemo(
     () => ['All', ...Array.from(new Set(products.map((p) => p.category)))],
@@ -200,19 +223,28 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
                   : 'Memuat...'}
             </span>
             <a
-              href="http://localhost:5173/"
+              href={cfg.dashboardUrl}
               className="hidden items-center gap-1.5 text-xs font-medium text-amber-300 transition hover:text-white sm:inline-flex"
             >
               <IconSparkles className="h-3.5 w-3.5" />
               Dashboard
             </a>
             <a
-              href="http://localhost:8082/"
+              href={cfg.companyUrl}
               className="hidden items-center gap-1.5 text-xs font-medium text-slate-300 transition hover:text-[#FF6A1A] sm:inline-flex"
             >
               <IconBuilding className="h-3.5 w-3.5" />
               Tentang Kami
             </a>
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Pengaturan koneksi & mode"
+              title="Pengaturan (Standalone / Integrated)"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/5 text-slate-200 transition hover:border-[#FF6A1A]/60 hover:text-white"
+            >
+              <IconSettings className="h-[17px] w-[17px]" />
+            </button>
             <button
               type="button"
               onClick={() => setCartOpen(true)}
@@ -623,6 +655,76 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Settings & Mode Modal */}
+      {settingsOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={() => setSettingsOpen(false)}
+        >
+          <div
+            className="cg-glass w-full max-w-md rounded-3xl p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <h3 className="inline-flex items-center gap-2 font-[family-name:var(--font-heading)] text-lg font-bold text-white">
+                <IconSettings className="h-5 w-5 text-amber-300" />
+                Pengaturan &amp; Mode (v0.1.1)
+              </h3>
+              <button type="button" onClick={() => setSettingsOpen(false)} className="text-slate-400 hover:text-white">
+                <IconClose className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-4 space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-2">
+                {(['standalone', 'integrated'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() =>
+                      setCfg((c) => ({
+                        ...c,
+                        mode: m,
+                        catalogApi: m === 'integrated' ? 'http://localhost:8000' : 'http://localhost:8201',
+                        searchApi: m === 'integrated' ? 'http://localhost:8000' : 'http://localhost:8503',
+                      }))
+                    }
+                    className={`rounded-xl border px-3 py-2 font-semibold capitalize transition ${
+                      cfg.mode === m ? 'border-[#FF6A1A] bg-[#FF6A1A]/20 text-white' : 'border-white/10 bg-white/5 text-slate-300'
+                    }`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+              <label className="block">
+                <span className="text-slate-400">Catalog API URL</span>
+                <input value={cfg.catalogApi} onChange={(e) => setCfg({ ...cfg, catalogApi: e.target.value })} className="mt-1 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-white" />
+              </label>
+              <label className="block">
+                <span className="text-slate-400">Go Gin Search API URL</span>
+                <input value={cfg.searchApi} onChange={(e) => setCfg({ ...cfg, searchApi: e.target.value })} className="mt-1 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-white" />
+              </label>
+              <label className="block">
+                <span className="text-slate-400">Dashboard URL</span>
+                <input value={cfg.dashboardUrl} onChange={(e) => setCfg({ ...cfg, dashboardUrl: e.target.value })} className="mt-1 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-white" />
+              </label>
+              <label className="block">
+                <span className="text-slate-400">Company Profile URL</span>
+                <input value={cfg.companyUrl} onChange={(e) => setCfg({ ...cfg, companyUrl: e.target.value })} className="mt-1 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-white" />
+              </label>
+            </div>
+            <div className="mt-5 flex justify-end gap-2 border-t border-white/10 pt-4">
+              <button type="button" onClick={() => saveCfg(DEFAULT_SETTINGS)} className="rounded-xl border border-white/15 px-3 py-2 text-xs text-slate-300 hover:text-white">
+                Reset
+              </button>
+              <button type="button" onClick={() => saveCfg(cfg)} className="cg-btn-primary rounded-xl px-4 py-2 text-xs font-semibold">
+                Simpan &amp; Terapkan
+              </button>
+            </div>
           </div>
         </div>
       )}

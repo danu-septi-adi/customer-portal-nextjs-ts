@@ -7,7 +7,8 @@ export interface AuthUser {
   id: string;
   name: string;
   email: string;
-  role: 'buyer' | 'seller';
+  role: 'super_admin' | 'team_admin' | 'buyer' | 'seller';
+  allowedPlatforms?: string[];
   city: string;
   whatsapp: string;
   storeId?: string;
@@ -41,7 +42,7 @@ export default function AuthModal({ apiBase, onClose, onSuccess }: AuthModalProp
       const res = await fetch(`${apiBase}/api/v1/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: useEmail, password: usePassword }),
+        body: JSON.stringify({ email: useEmail, password: usePassword, platform: 'marketfront' }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.message || 'Gagal masuk');
@@ -154,6 +155,14 @@ export default function AuthModal({ apiBase, onClose, onSuccess }: AuthModalProp
                 className="rounded-lg border border-orange-400/30 bg-orange-500/10 px-2.5 py-2 text-[11px] font-semibold text-orange-200 transition hover:bg-orange-500/20"
               >
                 🏪 Demo Penjual
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => submitLogin('superadmin@compastian.com', 'demo1234')}
+                className="col-span-2 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-2 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
+              >
+                🛡 Team / Super Global Admin Compastian
               </button>
             </div>
           </div>

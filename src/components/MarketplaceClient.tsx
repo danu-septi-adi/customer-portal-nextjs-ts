@@ -1189,12 +1189,28 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h3 className="inline-flex items-center gap-2 font-[family-name:var(--font-heading)] text-lg font-bold text-white">
                 <IconSettings className="h-5 w-5 text-amber-300" />
-                Pengaturan &amp; Mode (v0.1.1)
+                Pengaturan Sistem (Team Only)
               </h3>
               <button type="button" onClick={() => setSettingsOpen(false)} className="text-slate-400 hover:text-white">
                 <IconClose className="h-4 w-4" />
               </button>
             </div>
+            {!(authUser?.role === 'super_admin' || authUser?.role === 'team_admin') ? (
+              <div className="mt-4 space-y-3 text-center text-xs">
+                <div className="rounded-2xl border border-amber-300/25 bg-amber-500/[0.06] p-4 text-slate-200">
+                  Pengaturan endpoint &amp; mode sistem hanya dapat dikelola oleh{' '}
+                  <strong>Team Compastian Group</strong> (`team_admin` / `super_admin`).
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { setSettingsOpen(false); setAuthOpen(true); }}
+                  className="cg-btn-primary w-full rounded-xl py-2.5 font-semibold"
+                >
+                  Login Team Compastian Group
+                </button>
+              </div>
+            ) : (
+            <>
             <div className="mt-4 space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-2">
                 {(['standalone', 'integrated'] as const).map((m) => (
@@ -1242,6 +1258,8 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
                 Simpan &amp; Terapkan
               </button>
             </div>
+            </>
+            )}
           </div>
         </div>
       )}

@@ -1,5 +1,7 @@
 # Compastian Group — Marketplace Storefront (Next.js 16 + TypeScript)
 
+**[English](./README.md) · [Bahasa Indonesia](./README.id.md)**
+
 ![Next.js](https://img.shields.io/badge/Next.js-16.5%20Turbopack-000000?logo=nextdotjs&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-4-06B6D4?logo=tailwindcss&logoColor=white)

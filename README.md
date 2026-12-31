@@ -145,7 +145,8 @@ No login wall is required to explore the marketplace demo:
 
 | Area | Access / Demo Info |
 | :--- | :--- |
-| **Storefront UI** | Open `http://localhost:3000/` directly (public browsing, guest AI tracking enabled). |
+| **Buyer & Seller Accounts (`v0.2.4`)** | Click **`Masuk / Daftar`** — register as **Buyer** or **Seller** (auto-opens store), or use 1-click demo login: **`buyer@compastian.com`** / **`seller@compastian.com`** / **`raka@nusantara.id`** (password: **`demo1234`**). |
+| **Numbered Pagination (`v0.2.4`)** | Browse 200+ products cleanly with **`« Prev | 1 2 3 ... | Next »`** + page-size selector (`12 / 24 / 48` per page). |
 | **2-Way Chat & Nego** | Click **`Chat & Nego`** on any product card, then toggle **`Kirim sebagai Pembeli`** / **`Balas sebagai Penjual`** to simulate both sides freely. |
 | **Create Store / Product** | Click **`Buka Toko / Tambah Produk`** — submit directly without authentication *(demo mode with strict URL/price/HTML validation)*. |
 | **Settings & Dual-Mode** | Click the gear icon (`⚙`) in the navbar to switch **`Standalone` ↔ `Integrated`** and customize API URLs in `localStorage`. |

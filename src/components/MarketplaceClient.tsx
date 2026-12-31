@@ -5,6 +5,7 @@ import ServiceEstimator from './ServiceEstimator';
 import { PRODUCT_ESTIMATORS } from './serviceEstimatorConfig';
 import ChatDrawer, { type ChatTarget } from './ChatDrawer';
 import CreateStoreModal, { type StoreSummary } from './CreateStoreModal';
+import AuthModal, { type AuthUser } from './AuthModal';
 import {
   IconArrowRight,
   IconBuilding,
@@ -97,7 +98,11 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [stores, setStores] = useState<StoreSummary[]>([]);
   const [selectedStore, setSelectedStore] = useState<string>('all');
+  const [page, setPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(12);
   const [visibleLimit, setVisibleLimit] = useState<number>(18);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authOpen, setAuthOpen] = useState(false);
   const [storage, setStorage] = useState<string>('loading');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
@@ -182,6 +187,34 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
       if (raw) setCfg({ ...DEFAULT_SETTINGS, ...JSON.parse(raw) });
     } catch {}
   }, []);
+
+  useEffect(() => {
+    try {
+      const token = localStorage.getItem('cg_auth_token');
+      if (!token) return;
+      fetch(`${cfg.catalogApi}/api/v1/auth/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json) => {
+          if (json?.user) setAuthUser(json.user);
+          else localStorage.removeItem('cg_auth_token');
+        })
+        .catch(() => {});
+    } catch {}
+  }, [cfg.catalogApi]);
+
+  const handleAuthSuccess = (token: string, user: AuthUser) => {
+    setAuthUser(user);
+    setAuthOpen(false);
+    try { localStorage.setItem('cg_auth_token', token); } catch {}
+    refreshCatalog();
+  };
+
+  const handleLogout = () => {
+    setAuthUser(null);
+    try { localStorage.removeItem('cg_auth_token'); } catch {}
+  };
 
   const saveCfg = (next: typeof DEFAULT_SETTINGS) => {
     setCfg(next);
@@ -285,7 +318,16 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
     });
   }, [products, search, category, selectedStore, priceRange, minRating, sortBy, goSlugs]);
 
-  const displayed = useMemo(() => filtered.slice(0, visibleLimit), [filtered, visibleLimit]);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const displayed = useMemo(
+    () => filtered.slice((safePage - 1) * pageSize, safePage * pageSize),
+    [filtered, safePage, pageSize],
+  );
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, category, selectedStore, priceRange, minRating, sortBy, pageSize]);
 
   const addToCart = (product: Product) => {
     setCart((prev) => {
@@ -358,14 +400,44 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
               <IconBuilding className="h-3.5 w-3.5" />
               Tentang Kami
             </a>
-            <button
-              type="button"
-              onClick={() => setStoreModalOpen(true)}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-300/35 bg-[#FF6A1A]/15 px-3 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-[#FF6A1A]/25"
-            >
-              <IconPlus className="h-3.5 w-3.5" />
-              Buka Toko
-            </button>
+            {authUser ? (
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-2.5 py-1 text-xs">
+                <span
+                  className={`rounded-full px-1.5 py-0.5 font-[family-name:var(--font-mono)] text-[9.5px] font-bold uppercase ${
+                    authUser.role === 'seller'
+                      ? 'bg-[#FF6A1A]/25 text-amber-300'
+                      : 'bg-sky-500/20 text-sky-300'
+                  }`}
+                >
+                  {authUser.role}
+                </span>
+                <span className="max-w-[96px] truncate font-medium text-white">{authUser.name}</span>
+                {authUser.role === 'seller' && (
+                  <button
+                    type="button"
+                    onClick={() => setStoreModalOpen(true)}
+                    className="rounded-full bg-[#FF6A1A]/20 px-2 py-0.5 text-[11px] font-semibold text-amber-200 hover:bg-[#FF6A1A]/35"
+                  >
+                    + Produk
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="text-[11px] text-slate-400 hover:text-rose-300"
+                >
+                  Keluar
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAuthOpen(true)}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-300/35 bg-[#FF6A1A]/15 px-3 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-[#FF6A1A]/25"
+              >
+                Masuk / Daftar
+              </button>
+            )}
           </nav>
 
           {/* Compact Action Icons + Mobile Burger Toggle */}
@@ -434,17 +506,34 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
               <IconBuilding className="h-4 w-4" />
               Tentang Kami
             </a>
-            <button
-              type="button"
-              onClick={() => {
-                setMenuOpen(false);
-                setStoreModalOpen(true);
-              }}
-              className="mt-1 flex items-center justify-center gap-2 rounded-xl border border-amber-300/35 bg-[#FF6A1A]/15 px-3 py-2.5 text-sm font-semibold text-amber-200 transition hover:bg-[#FF6A1A]/25"
-            >
-              <IconPlus className="h-4 w-4" />
-              Buka Toko / Tambah Produk
-            </button>
+            {authUser ? (
+              <div className="mt-1 flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs">
+                <div>
+                  <div className="font-semibold text-white">{authUser.name}</div>
+                  <div className="font-[family-name:var(--font-mono)] text-[10px] uppercase text-amber-300">
+                    {authUser.role}{authUser.storeName ? ` • ${authUser.storeName}` : ''}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { setMenuOpen(false); handleLogout(); }}
+                  className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-rose-300"
+                >
+                  Keluar
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setAuthOpen(true);
+                }}
+                className="mt-1 flex items-center justify-center gap-2 rounded-xl border border-amber-300/35 bg-[#FF6A1A]/15 px-3 py-2.5 text-sm font-semibold text-amber-200 transition hover:bg-[#FF6A1A]/25"
+              >
+                Masuk / Daftar Akun (Buyer &amp; Seller)
+              </button>
+            )}
           </nav>
         )}
       </header>
@@ -894,15 +983,61 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
           ))}
         </div>
 
-        {filtered.length > visibleLimit && (
-          <div className="mt-8 text-center">
-            <button
-              type="button"
-              onClick={() => setVisibleLimit((v) => v + 18)}
-              className="rounded-full border border-white/20 bg-white/5 px-6 py-3 text-xs font-semibold text-white transition hover:border-[#FF6A1A]/60"
-            >
-              Tampilkan Lebih Banyak ({filtered.length - visibleLimit} tersisa)
-            </button>
+        {filtered.length > 0 && (
+          <div className="cg-glass mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs">
+            <div className="flex items-center gap-2 text-slate-400">
+              <span>
+                Halaman <strong className="text-white">{safePage}</strong> /{' '}
+                <strong className="text-white">{totalPages}</strong> •{' '}
+                <strong className="text-white">{filtered.length}</strong> produk
+              </span>
+              <select
+                aria-label="Jumlah produk per halaman"
+                value={pageSize}
+                onChange={(e) => setPageSize(Number(e.target.value))}
+                className="rounded-lg border border-white/15 bg-[#0b0e15] px-2 py-1 text-xs text-slate-200"
+              >
+                <option value={12}>12 / hal</option>
+                <option value={24}>24 / hal</option>
+                <option value={48}>48 / hal</option>
+              </select>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => { setPage((p) => Math.max(1, p - 1)); document.getElementById('katalog')?.scrollIntoView({ behavior: 'smooth' }); }}
+                className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 font-semibold text-slate-200 transition hover:border-[#FF6A1A]/60 disabled:opacity-40"
+              >
+                « Prev
+              </button>
+              {Array.from({ length: totalPages }, (_, i) => i + 1)
+                .filter((n) => n === 1 || n === totalPages || Math.abs(n - safePage) <= 1)
+                .map((n, idx, arr) => (
+                  <React.Fragment key={n}>
+                    {idx > 0 && arr[idx - 1] !== n - 1 && <span className="px-1 text-slate-500">…</span>}
+                    <button
+                      type="button"
+                      onClick={() => { setPage(n); document.getElementById('katalog')?.scrollIntoView({ behavior: 'smooth' }); }}
+                      className={`h-8 min-w-8 rounded-lg border px-2 font-semibold transition ${
+                        n === safePage
+                          ? 'border-[#FF6A1A] bg-[#FF6A1A] text-white'
+                          : 'border-white/10 bg-white/5 text-slate-300 hover:border-white/30'
+                      }`}
+                    >
+                      {n}
+                    </button>
+                  </React.Fragment>
+                ))}
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => { setPage((p) => Math.min(totalPages, p + 1)); document.getElementById('katalog')?.scrollIntoView({ behavior: 'smooth' }); }}
+                className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 font-semibold text-slate-200 transition hover:border-[#FF6A1A]/60 disabled:opacity-40"
+              >
+                Next »
+              </button>
+            </div>
           </div>
         )}
 
@@ -1161,6 +1296,13 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
             </div>
           </aside>
         </div>
+      )}
+      {authOpen && (
+        <AuthModal
+          apiBase={cfg.catalogApi}
+          onClose={() => setAuthOpen(false)}
+          onSuccess={handleAuthSuccess}
+        />
       )}
     </div>
   );

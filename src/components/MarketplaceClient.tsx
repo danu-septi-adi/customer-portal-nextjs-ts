@@ -1,0 +1,663 @@
+'use client';
+
+import React, { useEffect, useMemo, useState } from 'react';
+import ServiceEstimator from './ServiceEstimator';
+import { PRODUCT_ESTIMATORS } from './serviceEstimatorConfig';
+import {
+  IconArrowRight,
+  IconBuilding,
+  IconCalculator,
+  IconCart,
+  IconClose,
+  IconDatabase,
+  IconExternal,
+  IconEye,
+  IconGrid,
+  IconPlus,
+  IconReset,
+  IconSearch,
+  IconSliders,
+  IconSort,
+  IconSparkles,
+  IconTrash,
+} from './Icons';
+
+export interface Product {
+  slug: string;
+  sku: string;
+  name: string;
+  category: string;
+  price: number;
+  currency: string;
+  isFree: boolean;
+  stock: number;
+  rating: number;
+  badge: string;
+  summary: string;
+  description: string;
+  techStack: string[];
+  image: string;
+  externalUrl: string;
+  featured: boolean;
+}
+
+const API_BASE = process.env.NEXT_PUBLIC_CATALOG_API_URL || 'http://localhost:8201';
+
+const formatPrice = (price: number, isFree: boolean) =>
+  isFree || price === 0 ? 'GRATIS' : `Mulai Rp ${price.toLocaleString('id-ID')}`;
+
+const CATEGORY_LABELS: Record<string, string> = {
+  All: 'Semua',
+  Android: 'Aplikasi HP',
+  'Layanan & Jasa': 'Jasa Pembuatan',
+  'Mobile & Finance': 'Keuangan',
+  Automation: 'Otomatisasi',
+};
+
+const friendlyCategory = (cat: string) => CATEGORY_LABELS[cat] || cat;
+
+export default function MarketplaceClient({ initialProducts }: { initialProducts: Product[] }) {
+  const [products, setProducts] = useState<Product[]>(initialProducts);
+  const [storage, setStorage] = useState<string>('loading');
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('All');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc' | 'rating-desc' | 'name-asc'>('featured');
+  const [priceRange, setPriceRange] = useState<'all' | 'free' | 'under-1m' | '1m-3.5m' | 'over-3.5m'>('all');
+  const [minRating, setMinRating] = useState<number>(0);
+  const [selected, setSelected] = useState<Product | null>(null);
+  const [cart, setCart] = useState<{ product: Product; qty: number }[]>([]);
+  const [cartOpen, setCartOpen] = useState(false);
+
+  useEffect(() => {
+    fetch(`${API_BASE}/api/v1/products`)
+      .then((res) => res.json())
+      .then((json) => {
+        if (Array.isArray(json.data) && json.data.length > 0) {
+          setProducts(json.data);
+          setStorage(json.storage || 'api');
+        }
+      })
+      .catch(() => setStorage('offline-fallback'));
+  }, []);
+
+  const categories = useMemo(
+    () => ['All', ...Array.from(new Set(products.map((p) => p.category)))],
+    [products],
+  );
+
+  const activeFilterCount =
+    (sortBy !== 'featured' ? 1 : 0) +
+    (priceRange !== 'all' ? 1 : 0) +
+    (minRating > 0 ? 1 : 0);
+
+  const resetFilters = () => {
+    setSortBy('featured');
+    setPriceRange('all');
+    setMinRating(0);
+    setCategory('All');
+    setSearch('');
+  };
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = products.filter((p) => {
+      const okCat = category === 'All' || p.category === category;
+      const okQ =
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        p.summary.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q) ||
+        p.techStack.some((t) => t.toLowerCase().includes(q));
+      const okPrice =
+        priceRange === 'all' ||
+        (priceRange === 'free' && (p.isFree || p.price === 0)) ||
+        (priceRange === 'under-1m' && !p.isFree && p.price > 0 && p.price < 1000000) ||
+        (priceRange === '1m-3.5m' && !p.isFree && p.price >= 1000000 && p.price <= 3500000) ||
+        (priceRange === 'over-3.5m' && !p.isFree && p.price > 3500000);
+      const okRating = p.rating >= minRating;
+      return okCat && okQ && okPrice && okRating;
+    });
+    return [...list].sort((a, b) => {
+      if (sortBy === 'price-asc') return a.price - b.price;
+      if (sortBy === 'price-desc') return b.price - a.price;
+      if (sortBy === 'rating-desc') return b.rating - a.rating;
+      if (sortBy === 'name-asc') return a.name.localeCompare(b.name, 'id');
+      return Number(b.featured) - Number(a.featured);
+    });
+  }, [products, search, category, priceRange, minRating, sortBy]);
+
+  const addToCart = (product: Product) => {
+    setCart((prev) => {
+      const existing = prev.find((i) => i.product.slug === product.slug);
+      if (existing) {
+        return prev.map((i) =>
+          i.product.slug === product.slug ? { ...i, qty: i.qty + 1 } : i,
+        );
+      }
+      return [...prev, { product, qty: 1 }];
+    });
+    setCartOpen(true);
+  };
+
+  const cartCount = cart.reduce((acc, i) => acc + i.qty, 0);
+  const cartTotal = cart.reduce((acc, i) => acc + i.product.price * i.qty, 0);
+
+  return (
+    <div className="min-h-screen pb-24">
+      {/* Floating Optical Glass Navbar */}
+      <header className="sticky top-4 z-40 mx-auto max-w-6xl px-4">
+        <div className="cg-glass flex items-center justify-between gap-4 rounded-full px-5 py-3">
+          <a href="/" className="flex items-center gap-3">
+            <img src="/brand/logo-cg-dark-bg.webp" alt="Compastian Group" className="h-8 w-auto" />
+            <span className="font-[family-name:var(--font-heading)] text-sm font-extrabold tracking-wider text-slate-50 sm:text-base">
+              COMPASTIAN <span className="font-normal text-slate-400">MARKET</span>
+            </span>
+          </a>
+
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <span className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 font-[family-name:var(--font-mono)] text-[11px] uppercase tracking-wider text-amber-300 sm:inline-flex">
+              <IconDatabase className="h-3.5 w-3.5" />
+              {storage === 'mongodb' || storage === 'memory-fallback'
+                ? 'Online'
+                : storage === 'offline-fallback'
+                  ? 'Offline'
+                  : 'Memuat...'}
+            </span>
+            <a
+              href="http://localhost:5173/"
+              className="hidden items-center gap-1.5 text-xs font-medium text-amber-300 transition hover:text-white sm:inline-flex"
+            >
+              <IconSparkles className="h-3.5 w-3.5" />
+              Dashboard
+            </a>
+            <a
+              href="http://localhost:8082/"
+              className="hidden items-center gap-1.5 text-xs font-medium text-slate-300 transition hover:text-[#FF6A1A] sm:inline-flex"
+            >
+              <IconBuilding className="h-3.5 w-3.5" />
+              Tentang Kami
+            </a>
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              aria-label={`Keranjang (${cartCount} item)`}
+              className="cg-btn-primary relative inline-flex h-10 w-10 items-center justify-center rounded-full"
+            >
+              <IconCart className="h-[18px] w-[18px]" />
+              {cartCount > 0 && (
+                <span className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-[#07090d] bg-white px-1 text-[10px] font-extrabold text-[#07090d]">
+                  {cartCount}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Atmospheric Sunset Hero */}
+      <section className="mx-auto mt-6 max-w-6xl px-4">
+        <div className="relative overflow-hidden rounded-3xl border border-white/15">
+          <img
+            src="/brand/hero-hq-sunset.webp"
+            alt="Compastian Group Headquarters"
+            className="h-[340px] w-full object-cover object-center sm:h-[400px]"
+          />
+          <div
+            className="absolute inset-0 flex flex-col justify-center px-6 sm:px-12"
+            style={{
+              background:
+                'linear-gradient(110deg, rgba(7,9,13,0.92) 15%, rgba(7,9,13,0.68) 58%, rgba(255,106,26,0.16) 100%)',
+            }}
+          >
+            <span className="mb-3 inline-block w-fit rounded-full border border-amber-300/35 bg-[#FF6A1A]/15 px-3 py-1 font-[family-name:var(--font-mono)] text-[11px] font-semibold uppercase tracking-widest text-amber-300">
+              Solusi Digital &amp; Aplikasi Siap Pakai
+            </span>
+            <h1 className="max-w-2xl font-[family-name:var(--font-heading)] text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl">
+              Katalog Produk &amp; Jasa Pembuatan Aplikasi
+            </h1>
+            <p className="mt-4 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
+              Pesan pembuatan website, toko online, aplikasi HP, kasir, atau bot Telegram sesuai
+              kebutuhan usaha Anda — plus aplikasi gratis seperti <strong>D-Slim</strong>,{' '}
+              <strong>TVKu</strong>, dan <strong>Ketuk2x</strong>.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <a
+                href="#katalog"
+                className="cg-btn-primary inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold sm:text-sm"
+              >
+                <IconGrid className="h-4 w-4" />
+                Lihat Semua ({products.length})
+              </a>
+              <button
+                type="button"
+                onClick={() => setCategory('Layanan & Jasa')}
+                className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-5 py-2.5 text-xs font-semibold text-white backdrop-blur-md transition hover:border-[#FF6A1A]/60 sm:text-sm"
+              >
+                <IconCalculator className="h-4 w-4" />
+                Lihat Jasa &amp; Harga
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Search & Category Filters */}
+      <section id="katalog" className="mx-auto mt-10 max-w-6xl px-4">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-1 gap-2.5 md:max-w-lg">
+            <div className="relative flex-1">
+              <IconSearch className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari jasa atau aplikasi (mis. website, toko online, kasir, bot)..."
+                className="w-full rounded-xl border border-white/15 bg-white/5 py-3 pl-10 pr-4 text-sm text-white placeholder-slate-400 backdrop-blur-xl focus:border-[#FF6A1A] focus:outline-none"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setFilterOpen((v) => !v)}
+              aria-expanded={filterOpen}
+              className={`inline-flex shrink-0 items-center gap-2 rounded-xl border px-4 py-3 text-xs font-semibold backdrop-blur-xl transition ${
+                filterOpen || activeFilterCount > 0
+                  ? 'border-[#FF6A1A] bg-[#FF6A1A]/15 text-amber-200'
+                  : 'border-white/15 bg-white/5 text-slate-200 hover:border-white/35 hover:text-white'
+              }`}
+            >
+              <IconSliders className="h-4 w-4" />
+              <span>Filter</span>
+              {activeFilterCount > 0 && (
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#FF6A1A] px-1 text-[10px] font-extrabold text-white">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategory(cat)}
+                className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
+                  category === cat
+                    ? 'cg-btn-primary'
+                    : 'border border-white/12 bg-white/5 text-slate-300 hover:border-[#FF6A1A]/50 hover:text-white'
+                }`}
+              >
+                {friendlyCategory(cat)}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Expandable Filter & Sort Panel */}
+        {filterOpen && (
+          <div className="cg-glass mt-4 rounded-2xl p-5">
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+              {/* Sort */}
+              <div>
+                <label className="mb-2 inline-flex items-center gap-1.5 font-[family-name:var(--font-mono)] text-[11px] uppercase tracking-wider text-amber-300">
+                  <IconSort className="h-3.5 w-3.5" />
+                  Urutkan
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      ['featured', 'Direkomendasikan'],
+                      ['price-asc', 'Termurah'],
+                      ['price-desc', 'Termahal'],
+                      ['rating-desc', 'Rating Terbaik'],
+                      ['name-asc', 'Nama A–Z'],
+                    ] as const
+                  ).map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setSortBy(val)}
+                      className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                        sortBy === val
+                          ? 'border-[#FF6A1A] bg-[#FF6A1A]/20 text-white'
+                          : 'border-white/10 bg-white/[0.03] text-slate-300 hover:border-white/25'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Price Range */}
+              <div>
+                <div className="mb-2 font-[family-name:var(--font-mono)] text-[11px] uppercase tracking-wider text-amber-300">
+                  Rentang Harga
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      ['all', 'Semua'],
+                      ['free', 'Gratis'],
+                      ['under-1m', 'Di bawah 1 Jt'],
+                      ['1m-3.5m', '1 – 3,5 Jt'],
+                      ['over-3.5m', 'Di atas 3,5 Jt'],
+                    ] as const
+                  ).map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setPriceRange(val)}
+                      className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                        priceRange === val
+                          ? 'border-[#FF6A1A] bg-[#FF6A1A]/20 text-white'
+                          : 'border-white/10 bg-white/[0.03] text-slate-300 hover:border-white/25'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Rating */}
+              <div>
+                <div className="mb-2 font-[family-name:var(--font-mono)] text-[11px] uppercase tracking-wider text-amber-300">
+                  Rating Minimum
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    [0, 'Semua'],
+                    [4.8, '★ 4.8+'],
+                    [4.9, '★ 4.9+'],
+                    [5.0, '★ 5.0'],
+                  ].map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setMinRating(Number(val))}
+                      className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                        minRating === val
+                          ? 'border-[#FF6A1A] bg-[#FF6A1A]/20 text-white'
+                          : 'border-white/10 bg-white/[0.03] text-slate-300 hover:border-white/25'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-xs text-slate-400">
+              <span>
+                Menampilkan <strong className="text-white">{filtered.length}</strong> dari{' '}
+                <strong className="text-white">{products.length}</strong> produk
+              </span>
+              {(activeFilterCount > 0 || category !== 'All' || search.trim() !== '') && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="inline-flex items-center gap-1.5 font-medium text-amber-300 transition hover:text-white"
+                >
+                  <IconReset className="h-3.5 w-3.5" />
+                  Reset Semua Filter
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Product Cards Grid */}
+        <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {filtered.map((p) => (
+            <article
+              key={p.slug}
+              className="cg-glass group flex flex-col overflow-hidden rounded-2xl transition duration-300 hover:-translate-y-1"
+            >
+              <div className="relative aspect-video overflow-hidden bg-[#0a0e16]">
+                <img
+                  src={p.image}
+                  alt={p.name}
+                  className="h-full w-full object-contain transition duration-500 group-hover:scale-[1.03]"
+                />
+              </div>
+
+              <div className="flex flex-1 flex-col p-5">
+                <div className="flex items-center justify-between text-xs text-slate-400">
+                  <span className="font-[family-name:var(--font-mono)] uppercase tracking-wider">
+                    {friendlyCategory(p.category)}
+                  </span>
+                  <span className="text-amber-300">★ {p.rating.toFixed(1)}</span>
+                </div>
+
+                <h2 className="mt-2 font-[family-name:var(--font-heading)] text-lg font-bold text-white">
+                  {p.name}
+                </h2>
+                <p className="mt-2 flex-1 text-sm leading-relaxed text-slate-400">{p.summary}</p>
+
+                <div className="mt-4 flex flex-wrap gap-1.5">
+                  {PRODUCT_ESTIMATORS[p.slug] ? (
+                    <>
+                      <span className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] text-slate-300">
+                        Bisa Pilih Fitur
+                      </span>
+                      <span className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] text-slate-300">
+                        Terima Beres
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] text-slate-300">
+                        Gratis
+                      </span>
+                      <span className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] text-slate-300">
+                        Bebas Iklan
+                      </span>
+                    </>
+                  )}
+                </div>
+
+                <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4">
+                  <span className="font-[family-name:var(--font-heading)] text-base font-bold text-[#FFB020]">
+                    {formatPrice(p.price, p.isFree)}
+                  </span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelected(p)}
+                      aria-label={`Detail ${p.name}`}
+                      title="Detail"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-slate-200 transition hover:border-white/35 hover:text-white"
+                    >
+                      <IconEye className="h-3.5 w-3.5" />
+                    </button>
+                    {PRODUCT_ESTIMATORS[p.slug] ? (
+                      <button
+                        type="button"
+                        onClick={() => setSelected(p)}
+                        className="cg-btn-primary inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+                      >
+                        <IconCalculator className="h-3.5 w-3.5" />
+                        Cek Harga
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => addToCart(p)}
+                        aria-label={`Tambah ${p.name} ke keranjang`}
+                        title="Tambah ke keranjang"
+                        className="cg-btn-primary inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold"
+                      >
+                        <IconPlus className="h-3.5 w-3.5" />
+                        <IconCart className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+
+        {filtered.length === 0 && (
+          <div className="cg-glass mt-8 rounded-2xl p-10 text-center text-slate-400">
+            Tidak ada produk yang cocok dengan pencarian &ldquo;{search}&rdquo;.
+          </div>
+        )}
+      </section>
+
+      {/* Product Detail Modal (with Per-Product Estimator for Layanan & Jasa) */}
+      {selected && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={() => setSelected(null)}
+        >
+          <div
+            className="cg-glass max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="aspect-video w-full overflow-hidden rounded-2xl bg-[#0a0e16]">
+              <img
+                src={selected.image}
+                alt={selected.name}
+                className="h-full w-full object-contain"
+              />
+            </div>
+            <div className="mt-4 flex items-center justify-between">
+              <span className="font-[family-name:var(--font-mono)] text-xs uppercase tracking-wider text-amber-300">
+                {friendlyCategory(selected.category)}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelected(null)}
+                aria-label="Tutup modal"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/5 text-slate-300 transition hover:border-white/35 hover:text-white"
+              >
+                <IconClose className="h-4 w-4" />
+              </button>
+            </div>
+            <h3 className="mt-2 font-[family-name:var(--font-heading)] text-2xl font-bold text-white">
+              {selected.name}
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-slate-300">{selected.description}</p>
+
+            {PRODUCT_ESTIMATORS[selected.slug] ? (
+              <ServiceEstimator
+                key={selected.slug}
+                product={selected}
+                profile={PRODUCT_ESTIMATORS[selected.slug]}
+                onAddEstimateToCart={(item) => {
+                  addToCart(item);
+                  setSelected(null);
+                }}
+              />
+            ) : (
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
+                <span className="text-lg font-bold text-[#FFB020]">
+                  {formatPrice(selected.price, selected.isFree)}
+                </span>
+                <div className="flex gap-2">
+                  {selected.externalUrl && (
+                    <a
+                      href={selected.externalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 px-4 py-2 text-sm font-medium text-white hover:border-[#FF6A1A]"
+                    >
+                      Link Resmi
+                      <IconExternal className="h-3.5 w-3.5" />
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      addToCart(selected);
+                      setSelected(null);
+                    }}
+                    className="cg-btn-primary inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold"
+                  >
+                    <IconCart className="h-4 w-4" />
+                    Tambah
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Slide-over Cart Drawer */}
+      {cartOpen && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-xs"
+          onClick={() => setCartOpen(false)}
+        >
+          <aside
+            className="cg-glass flex h-full w-full max-w-md flex-col p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-white/10 pb-4">
+              <h3 className="inline-flex items-center gap-2 font-[family-name:var(--font-heading)] text-lg font-bold text-white">
+                <IconCart className="h-5 w-5 text-amber-300" />
+                Keranjang ({cartCount})
+              </h3>
+              <button
+                type="button"
+                onClick={() => setCartOpen(false)}
+                aria-label="Tutup keranjang"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/5 text-slate-300 transition hover:border-white/35 hover:text-white"
+              >
+                <IconClose className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-4 flex-1 space-y-3 overflow-y-auto">
+              {cart.length === 0 ? (
+                <p className="text-sm text-slate-400">Keranjang masih kosong.</p>
+              ) : (
+                cart.map(({ product, qty }) => (
+                  <div
+                    key={product.slug}
+                    className="flex items-center justify-between rounded-xl border border-white/10 bg-white/5 p-3"
+                  >
+                    <div>
+                      <div className="text-sm font-semibold text-white">{product.name}</div>
+                      <div className="text-xs text-amber-300">
+                        {qty} × {formatPrice(product.price, product.isFree)}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`Hapus ${product.name}`}
+                      onClick={() =>
+                        setCart((prev) => prev.filter((i) => i.product.slug !== product.slug))
+                      }
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-500/20 bg-rose-500/10 text-rose-400 transition hover:bg-rose-500/20 hover:text-rose-300"
+                    >
+                      <IconTrash className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+            <div className="mt-4 border-t border-white/10 pt-4">
+              <div className="mb-3 flex justify-between text-sm">
+                <span className="text-slate-400">Total Estimasi</span>
+                <span className="font-bold text-white">
+                  {cartTotal === 0 ? 'GRATIS' : `Rp ${cartTotal.toLocaleString('id-ID')}`}
+                </span>
+              </div>
+              <a
+                href="http://localhost:8082/contact/"
+                className="cg-btn-primary inline-flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold"
+              >
+                Lanjut Konsultasi
+                <IconArrowRight className="h-4 w-4" />
+              </a>
+            </div>
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+}

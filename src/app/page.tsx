@@ -1,0 +1,62 @@
+import MarketplaceClient, { type Product } from '@/components/MarketplaceClient';
+
+const FALLBACK_PRODUCTS: Product[] = [
+  {
+    slug: 'd-slim',
+    sku: 'CG-AND-001',
+    name: 'D-Slim Offline Compressor',
+    category: 'Android',
+    price: 0,
+    currency: 'IDR',
+    isFree: true,
+    stock: 999,
+    rating: 4.9,
+    badge: 'GRATIS • OFFLINE',
+    summary: 'Kompres foto, video, PDF, Office, dan ZIP langsung di HP tanpa server (2,01 GB → 450,93 MB).',
+    description: 'Aplikasi Android gratis dan bebas iklan yang mengecilkan ukuran file langsung di perangkat tanpa mengunggah data pribadi ke server eksternal.',
+    techStack: ['Android', 'Kotlin', 'Offline Engine'],
+    image: '/brand/posts/d-slim.webp',
+    externalUrl: 'https://d-slim.is-fast.my.id/',
+    featured: true,
+  },
+  {
+    slug: 'tvku',
+    sku: 'CG-AND-002',
+    name: 'TVKu Streaming (1,41 MB)',
+    category: 'Android',
+    price: 0,
+    currency: 'IDR',
+    isFree: true,
+    stock: 999,
+    rating: 4.9,
+    badge: 'ANDROID TV • STB',
+    summary: 'Streaming TV Indonesia ringan untuk Android TV & STB RAM 1 GB. Langsung fullscreen & bebas iklan.',
+    description: 'Ukuran APK hanya 1,41 MB dengan navigasi CH+/CH- seperti TV konvensional dan resolusi otomatis.',
+    techStack: ['Android TV', 'HLS', 'Lightweight APK'],
+    image: '/brand/posts/tvku.webp',
+    externalUrl: 'https://tvku.is-fast.my.id/',
+    featured: true,
+  },
+  {
+    slug: 'ketuk2x',
+    sku: 'CG-AND-003',
+    name: 'Ketuk2x Screen Utility',
+    category: 'Android',
+    price: 0,
+    currency: 'IDR',
+    isFree: true,
+    stock: 999,
+    rating: 4.8,
+    badge: '36,4 KB • NO ROOT',
+    summary: 'Ketuk cepat 2x untuk menyalakan/mematikan layar dan kontrol volume tanpa tombol power.',
+    description: 'Utilitas Android ultra-ringan berukuran 36,4 KB, bebas iklan, tanpa root, aman dipakai bersama mobile banking.',
+    techStack: ['Android', 'Accessibility', 'Ultra-Light'],
+    image: '/brand/posts/ketuk2x.webp',
+    externalUrl: 'https://ketuk2x.is-fast.my.id/',
+    featured: true,
+  },
+];
+
+export default function HomePage() {
+  return <MarketplaceClient initialProducts={FALLBACK_PRODUCTS} />;
+}

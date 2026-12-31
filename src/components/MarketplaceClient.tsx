@@ -201,10 +201,10 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
           <img
             src="/brand/hero-hq-sunset.webp"
             alt="Compastian Group Headquarters"
-            className="h-[340px] w-full object-cover object-center sm:h-[400px]"
+            className="h-[410px] w-full object-cover object-center sm:h-[400px]"
           />
           <div
-            className="absolute inset-0 flex flex-col justify-center px-6 sm:px-12"
+            className="absolute inset-0 flex flex-col justify-center px-6 py-7 sm:px-12 sm:py-0"
             style={{
               background:
                 'linear-gradient(110deg, rgba(7,9,13,0.92) 15%, rgba(7,9,13,0.68) 58%, rgba(255,106,26,0.16) 100%)',

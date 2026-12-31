@@ -42,6 +42,7 @@ export interface Product {
 }
 
 const API_BASE = process.env.NEXT_PUBLIC_CATALOG_API_URL || 'http://localhost:8201';
+const SEARCH_API = process.env.NEXT_PUBLIC_SEARCH_API_URL || 'http://localhost:8503';
 
 const formatPrice = (price: number, isFree: boolean) =>
   isFree || price === 0 ? 'GRATIS' : `Mulai Rp ${price.toLocaleString('id-ID')}`;
@@ -65,9 +66,40 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
   const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc' | 'rating-desc' | 'name-asc'>('featured');
   const [priceRange, setPriceRange] = useState<'all' | 'free' | 'under-1m' | '1m-3.5m' | 'over-3.5m'>('all');
   const [minRating, setMinRating] = useState<number>(0);
+  const [searchEngine, setSearchEngine] = useState<string>('local');
+  const [goSlugs, setGoSlugs] = useState<string[] | null>(null);
   const [selected, setSelected] = useState<Product | null>(null);
   const [cart, setCart] = useState<{ product: Product; qty: number }[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
+
+  // Sync live relevance search via Go Gin Search API (:8503) when query is typed
+  useEffect(() => {
+    const q = search.trim();
+    if (!q) {
+      setGoSlugs(null);
+      setSearchEngine('local');
+      return;
+    }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => {
+      fetch(`${SEARCH_API}/api/v1/search?q=${encodeURIComponent(q)}&size=50`, { signal: ctrl.signal })
+        .then((r) => r.json())
+        .then((json) => {
+          if (Array.isArray(json.hits)) {
+            setGoSlugs(json.hits.map((h: { _source?: { slug?: string } }) => h._source?.slug || '').filter(Boolean));
+            setSearchEngine(json.engine || 'go-gin-search');
+          }
+        })
+        .catch(() => {
+          setGoSlugs(null);
+          setSearchEngine('local');
+        });
+    }, 180);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [search]);
 
   useEffect(() => {
     fetch(`${API_BASE}/api/v1/products`)
@@ -105,10 +137,12 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
       const okCat = category === 'All' || p.category === category;
       const okQ =
         !q ||
-        p.name.toLowerCase().includes(q) ||
-        p.summary.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q) ||
-        p.techStack.some((t) => t.toLowerCase().includes(q));
+        (goSlugs !== null
+          ? goSlugs.includes(p.slug)
+          : p.name.toLowerCase().includes(q) ||
+            p.summary.toLowerCase().includes(q) ||
+            p.category.toLowerCase().includes(q) ||
+            p.techStack.some((t) => t.toLowerCase().includes(q)));
       const okPrice =
         priceRange === 'all' ||
         (priceRange === 'free' && (p.isFree || p.price === 0)) ||
@@ -123,9 +157,10 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
       if (sortBy === 'price-desc') return b.price - a.price;
       if (sortBy === 'rating-desc') return b.rating - a.rating;
       if (sortBy === 'name-asc') return a.name.localeCompare(b.name, 'id');
+      if (goSlugs !== null) return goSlugs.indexOf(a.slug) - goSlugs.indexOf(b.slug);
       return Number(b.featured) - Number(a.featured);
     });
-  }, [products, search, category, priceRange, minRating, sortBy]);
+  }, [products, search, category, priceRange, minRating, sortBy, goSlugs]);
 
   const addToCart = (product: Product) => {
     setCart((prev) => {
@@ -393,6 +428,11 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
               <span>
                 Menampilkan <strong className="text-white">{filtered.length}</strong> dari{' '}
                 <strong className="text-white">{products.length}</strong> produk
+                {search.trim() !== '' && searchEngine !== 'local' && (
+                  <span className="ml-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2 py-0.5 font-[family-name:var(--font-mono)] text-[10px] text-emerald-300">
+                    Go Search Live
+                  </span>
+                )}
               </span>
               {(activeFilterCount > 0 || category !== 'All' || search.trim() !== '') && (
                 <button

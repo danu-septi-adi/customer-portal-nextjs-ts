@@ -110,6 +110,7 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
   const [selected, setSelected] = useState<Product | null>(null);
   const [cart, setCart] = useState<{ product: Product; qty: number }[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [storeModalOpen, setStoreModalOpen] = useState(false);
   const [chatTarget, setChatTarget] = useState<ChatTarget | null>(null);
@@ -304,35 +305,55 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
 
   return (
     <div className="min-h-screen pb-24">
-      {/* Floating Optical Glass Navbar */}
-      <header className="sticky top-4 z-40 mx-auto max-w-6xl px-4">
-        <div className="cg-glass flex items-center justify-between gap-4 rounded-full px-5 py-3">
-          <a href="/" className="flex items-center gap-3">
+      {/* Separated Status Indicator Bar */}
+      <div className="mx-auto max-w-6xl px-4 pt-3">
+        <div className="flex flex-wrap items-center justify-end gap-2 px-1 font-[family-name:var(--font-mono)] text-[10.5px] uppercase tracking-wider text-slate-400">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-amber-300">
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                storage === 'mongodb' || storage === 'memory-fallback'
+                  ? 'bg-emerald-400'
+                  : 'bg-amber-400'
+              }`}
+            />
+            <IconDatabase className="h-3 w-3" />
+            {storage === 'mongodb' || storage === 'memory-fallback'
+              ? 'Catalog Online'
+              : storage === 'offline-fallback'
+                ? 'Offline'
+                : 'Memuat...'}
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5">
+            Mode: <strong className="font-semibold text-slate-200">{cfg.mode}</strong>
+          </span>
+          <span className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 sm:inline-flex">
+            {stores.length || 10} Toko • {products.length} Produk
+          </span>
+        </div>
+      </div>
+
+      {/* Clean Inline Optical Glass Navbar (with Burger Toggle) */}
+      <header className="sticky top-3 z-40 mx-auto mt-2 max-w-6xl px-4">
+        <div className="cg-glass flex items-center justify-between gap-3 rounded-full px-4 py-2.5 sm:px-5 sm:py-3">
+          <a href="/" className="flex shrink-0 items-center gap-2.5 whitespace-nowrap">
             <img src="/brand/logo-cg-dark-bg.webp" alt="Compastian Group" className="h-8 w-auto" />
             <span className="font-[family-name:var(--font-heading)] text-sm font-extrabold tracking-wider text-slate-50 sm:text-base">
               COMPASTIAN <span className="font-normal text-slate-400">MARKET</span>
             </span>
           </a>
 
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            <span className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 font-[family-name:var(--font-mono)] text-[11px] uppercase tracking-wider text-amber-300 sm:inline-flex">
-              <IconDatabase className="h-3.5 w-3.5" />
-              {storage === 'mongodb' || storage === 'memory-fallback'
-                ? 'Online'
-                : storage === 'offline-fallback'
-                  ? 'Offline'
-                  : 'Memuat...'}
-            </span>
+          {/* Desktop Inline Navigation */}
+          <nav aria-label="Navigasi Utama" className="hidden items-center gap-3 md:flex">
             <a
               href={cfg.dashboardUrl}
-              className="hidden items-center gap-1.5 text-xs font-medium text-amber-300 transition hover:text-white sm:inline-flex"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-amber-300 transition hover:text-white"
             >
               <IconSparkles className="h-3.5 w-3.5" />
               Dashboard
             </a>
             <a
               href={cfg.companyUrl}
-              className="hidden items-center gap-1.5 text-xs font-medium text-slate-300 transition hover:text-[#FF6A1A] sm:inline-flex"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-slate-300 transition hover:text-[#FF6A1A]"
             >
               <IconBuilding className="h-3.5 w-3.5" />
               Tentang Kami
@@ -340,17 +361,21 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
             <button
               type="button"
               onClick={() => setStoreModalOpen(true)}
-              className="hidden items-center gap-1.5 rounded-full border border-amber-300/35 bg-[#FF6A1A]/15 px-3 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-[#FF6A1A]/25 md:inline-flex"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-300/35 bg-[#FF6A1A]/15 px-3 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-[#FF6A1A]/25"
             >
               <IconPlus className="h-3.5 w-3.5" />
               Buka Toko
             </button>
+          </nav>
+
+          {/* Compact Action Icons + Mobile Burger Toggle */}
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
               aria-label="Pengaturan koneksi & mode"
               title="Pengaturan (Standalone / Integrated)"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/5 text-slate-200 transition hover:border-[#FF6A1A]/60 hover:text-white"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-slate-200 transition hover:border-[#FF6A1A]/60 hover:text-white sm:h-10 sm:w-10"
             >
               <IconSettings className="h-[17px] w-[17px]" />
             </button>
@@ -358,17 +383,70 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
               type="button"
               onClick={() => setCartOpen(true)}
               aria-label={`Keranjang (${cartCount} item)`}
-              className="cg-btn-primary relative inline-flex h-10 w-10 items-center justify-center rounded-full"
+              className="cg-btn-primary relative inline-flex h-9 w-9 items-center justify-center rounded-full sm:h-10 sm:w-10"
             >
-              <IconCart className="h-[18px] w-[18px]" />
+              <IconCart className="h-[17px] w-[17px]" />
               {cartCount > 0 && (
                 <span className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full border border-[#07090d] bg-white px-1 text-[10px] font-extrabold text-[#07090d]">
                   {cartCount}
                 </span>
               )}
             </button>
+            <button
+              type="button"
+              onClick={() => setMenuOpen((v) => !v)}
+              aria-label={menuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
+              aria-expanded={menuOpen}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/5 text-slate-100 transition hover:border-[#FF6A1A]/60 md:hidden"
+            >
+              {menuOpen ? (
+                <IconClose className="h-4 w-4" />
+              ) : (
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <line x1="4" y1="7" x2="20" y2="7" />
+                  <line x1="4" y1="12" x2="20" y2="12" />
+                  <line x1="4" y1="17" x2="20" y2="17" />
+                </svg>
+              )}
+            </button>
           </div>
         </div>
+
+        {/* Mobile / Tablet Burger Dropdown Menu */}
+        {menuOpen && (
+          <nav
+            aria-label="Menu Navigasi Mobile"
+            className="cg-glass mt-2 flex flex-col gap-1 rounded-2xl p-3 md:hidden"
+          >
+            <a
+              href={cfg.dashboardUrl}
+              onClick={() => setMenuOpen(false)}
+              className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-amber-300 transition hover:bg-white/5"
+            >
+              <IconSparkles className="h-4 w-4" />
+              Dashboard AI
+            </a>
+            <a
+              href={cfg.companyUrl}
+              onClick={() => setMenuOpen(false)}
+              className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-200 transition hover:bg-white/5"
+            >
+              <IconBuilding className="h-4 w-4" />
+              Tentang Kami
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                setStoreModalOpen(true);
+              }}
+              className="mt-1 flex items-center justify-center gap-2 rounded-xl border border-amber-300/35 bg-[#FF6A1A]/15 px-3 py-2.5 text-sm font-semibold text-amber-200 transition hover:bg-[#FF6A1A]/25"
+            >
+              <IconPlus className="h-4 w-4" />
+              Buka Toko / Tambah Produk
+            </button>
+          </nav>
+        )}
       </header>
 
       {/* Atmospheric Sunset Hero */}

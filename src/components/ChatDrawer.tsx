@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { IconClose, IconExternal, IconMessage } from './Icons';
+import type { AuthUser } from './AuthModal';
 
 export interface ChatTarget {
   storeId: string;
@@ -23,23 +24,40 @@ interface ChatMsg {
 export default function ChatDrawer({
   target,
   catalogApi,
+  authUser,
+  authToken,
+  onOpenAuth,
   onClose,
 }: {
   target: ChatTarget | null;
   catalogApi: string;
+  authUser: AuthUser | null;
+  authToken: string;
+  onOpenAuth: () => void;
   onClose: () => void;
 }) {
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState('');
-  const [role, setRole] = useState<'buyer' | 'seller'>('buyer');
-  const [buyerName, setBuyerName] = useState('Pembeli');
   const [sending, setSending] = useState(false);
+  const [err, setErr] = useState('');
 
   const threadId = target ? `${target.storeId}__${target.productSlug}` : '';
+  const isStoreOwner = Boolean(
+    target &&
+      authUser?.role === 'seller' &&
+      authUser.storeId &&
+      authUser.storeId === target.storeId,
+  );
+  const autoRoleLabel = isStoreOwner
+    ? `Penjual • ${authUser?.storeName || target?.storeName}`
+    : authUser
+      ? `Pembeli • ${authUser.name}`
+      : '';
 
   useEffect(() => {
     if (!target) return;
     setInput(target.initialText || '');
+    setErr('');
     const key = `cg_chat_${threadId}`;
     try {
       const local = localStorage.getItem(key);
@@ -70,42 +88,39 @@ export default function ChatDrawer({
 
   const sendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!authUser || !authToken) {
+      onOpenAuth();
+      return;
+    }
     const text = input.trim();
     if (!text || sending) return;
     setSending(true);
-    setInput('');
+    setErr('');
     try {
       const res = await fetch(`${catalogApi}/api/v1/chats`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
         body: JSON.stringify({
           threadId,
           storeId: target.storeId,
           productSlug: target.productSlug,
           productName: target.productName,
-          sender: role,
-          senderName: role === 'seller' ? target.storeName : (buyerName.trim() || 'Pembeli'),
           text,
         }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.message || 'Gagal mengirim pesan');
+      setInput('');
       if (Array.isArray(json.data)) {
         const next = [...messages, ...json.data];
         setMessages(next);
         try { localStorage.setItem(`cg_chat_${threadId}`, JSON.stringify(next)); } catch {}
       }
-    } catch {
-      const now = new Date().toISOString();
-      const localMsg: ChatMsg = {
-        id: `local-${Date.now()}`,
-        sender: role,
-        senderName: role === 'seller' ? target.storeName : (buyerName.trim() || 'Pembeli'),
-        text,
-        createdAt: now,
-      };
-      const next = [...messages, localMsg];
-      setMessages(next);
-      try { localStorage.setItem(`cg_chat_${threadId}`, JSON.stringify(next)); } catch {}
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : 'Gagal terhubung ke server chat');
     } finally {
       setSending(false);
     }
@@ -147,7 +162,7 @@ export default function ChatDrawer({
         </div>
 
         <div className="mt-2 rounded-xl border border-amber-300/20 bg-[#FF6A1A]/10 px-3 py-2 text-[11px] leading-snug text-amber-200">
-          Mode demo: pembayaran otomatis (Midtrans) belum aktif. Deal &amp; negosiasi dilakukan lewat chat atau dilanjutkan di platform lain.
+          Mode demo: pembayaran otomatis (Midtrans) belum aktif. Peran <strong>Pembeli / Penjual</strong> dideteksi otomatis dari akun &amp; pemilik produk.
         </div>
 
         <div className="mt-3 flex-1 space-y-2.5 overflow-y-auto pr-1">
@@ -156,12 +171,17 @@ export default function ChatDrawer({
               key={m.id}
               className={`flex flex-col ${m.sender === 'buyer' ? 'items-end' : 'items-start'}`}
             >
-              <span className="mb-0.5 text-[10px] text-slate-500">{m.senderName}</span>
+              <span className="mb-0.5 text-[10px] text-slate-400">
+                {m.senderName} •{' '}
+                <span className={m.sender === 'seller' ? 'text-emerald-300' : 'text-amber-300'}>
+                  {m.sender === 'seller' ? 'Penjual' : 'Pembeli'}
+                </span>
+              </span>
               <div
                 className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
                   m.sender === 'buyer'
                     ? 'bg-gradient-to-b from-[#ff7a2f] to-[#e8590c] text-white'
-                    : 'border border-white/10 bg-white/5 text-slate-200'
+                    : 'border border-emerald-400/20 bg-emerald-500/10 text-slate-100'
                 }`}
               >
                 {m.text}
@@ -170,53 +190,50 @@ export default function ChatDrawer({
           ))}
         </div>
 
-        <form onSubmit={sendMessage} className="mt-3 space-y-2 border-t border-white/10 pt-3">
-          <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+        {!authUser ? (
+          <div className="mt-3 space-y-2 border-t border-white/10 pt-3 text-center">
+            <p className="text-xs text-slate-300">
+              Silakan login terlebih dahulu agar identitas <strong>Pembeli / Penjual</strong> terverifikasi otomatis.
+            </p>
             <button
               type="button"
-              onClick={() => setRole('buyer')}
-              className={`rounded-lg border py-1.5 font-semibold transition ${
-                role === 'buyer' ? 'border-[#FF6A1A] bg-[#FF6A1A]/20 text-white' : 'border-white/10 bg-white/5 text-slate-400'
-              }`}
+              onClick={onOpenAuth}
+              className="cg-btn-primary w-full rounded-xl py-2.5 text-xs font-semibold"
             >
-              Kirim sebagai Pembeli
-            </button>
-            <button
-              type="button"
-              onClick={() => setRole('seller')}
-              className={`rounded-lg border py-1.5 font-semibold transition ${
-                role === 'seller' ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200' : 'border-white/10 bg-white/5 text-slate-400'
-              }`}
-            >
-              Balas sebagai Penjual
+              Masuk untuk Mulai Chat &amp; Nego
             </button>
           </div>
-          {role === 'buyer' && (
-            <input
-              value={buyerName}
-              onChange={(e) => setBuyerName(e.target.value)}
-              placeholder="Nama Pembeli"
-              maxLength={60}
-              className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:border-[#FF6A1A] focus:outline-none"
-            />
-          )}
-          <div className="flex gap-2">
-            <input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              maxLength={1000}
-              placeholder={role === 'seller' ? `Balas sebagai ${target.storeName}...` : 'Tulis pertanyaan atau penawaran harga...'}
-              className="flex-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs text-white placeholder-slate-400 focus:border-[#FF6A1A] focus:outline-none"
-            />
-            <button
-              type="submit"
-              disabled={sending}
-              className="cg-btn-primary rounded-xl px-4 py-2.5 text-xs font-semibold"
-            >
-              Kirim
-            </button>
-          </div>
-        </form>
+        ) : (
+          <form onSubmit={sendMessage} className="mt-3 space-y-2 border-t border-white/10 pt-3">
+            <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px]">
+              <span className="text-slate-400">Teridentifikasi otomatis sebagai:</span>
+              <span className={`font-[family-name:var(--font-mono)] font-semibold ${isStoreOwner ? 'text-emerald-300' : 'text-amber-300'}`}>
+                {autoRoleLabel}
+              </span>
+            </div>
+            {err && (
+              <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-[11px] text-rose-300">
+                {err}
+              </div>
+            )}
+            <div className="flex gap-2">
+              <input
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                maxLength={1000}
+                placeholder={isStoreOwner ? `Balas sebagai pemilik ${target.storeName}...` : 'Tulis pertanyaan atau penawaran harga...'}
+                className="flex-1 rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs text-white placeholder-slate-400 focus:border-[#FF6A1A] focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={sending}
+                className="cg-btn-primary rounded-xl px-4 py-2.5 text-xs font-semibold"
+              >
+                Kirim
+              </button>
+            </div>
+          </form>
+        )}
 
         <div className="mt-2.5 grid grid-cols-2 gap-2">
           <a

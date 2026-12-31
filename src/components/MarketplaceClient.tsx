@@ -1267,6 +1267,9 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
       <ChatDrawer
         target={chatTarget}
         catalogApi={cfg.catalogApi}
+        authUser={authUser}
+        authToken={authToken}
+        onOpenAuth={() => setAuthOpen(true)}
         onClose={() => setChatTarget(null)}
       />
 

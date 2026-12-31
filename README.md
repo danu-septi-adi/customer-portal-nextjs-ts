@@ -10,6 +10,18 @@ Customer-facing **Marketplace & Services Storefront** for **Compastian Group**, 
 
 ---
 
+## Screenshots
+
+| Desktop (`1440×900`) | Laptop (`1024×768`) |
+| :---: | :---: |
+| ![Desktop](./docs/screenshots/desktop.jpg) | ![Laptop](./docs/screenshots/laptop.jpg) |
+
+| Tablet (`768×1024`) |
+| :---: |
+| ![Tablet](./docs/screenshots/tablet.jpg) |
+
+---
+
 ## Key Features
 
 - **Friendly, Non-Technical Buyer UX:** Plain everyday Indonesian copy (`Aplikasi HP`, `Jasa Pembuatan`, `Keuangan`, `Otomatisasi`, `Bisa Pilih Fitur`, `Terima Beres`, `Gratis`, `Bebas Iklan`) suitable for SMEs and general customers.

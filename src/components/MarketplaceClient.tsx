@@ -244,8 +244,8 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
 
       {/* Search & Category Filters */}
       <section id="katalog" className="mx-auto mt-10 max-w-6xl px-4">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div className="flex flex-1 gap-2.5 md:max-w-lg">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex w-full min-w-0 flex-1 gap-2.5 lg:max-w-lg">
             <div className="relative flex-1">
               <IconSearch className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
@@ -275,7 +275,7 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
               )}
             </button>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex min-w-0 flex-wrap gap-2">
             {categories.map((cat) => (
               <button
                 key={cat}

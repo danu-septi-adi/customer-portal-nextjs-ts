@@ -20,6 +20,25 @@ Customer-facing **Marketplace & Services Storefront** for **Compastian Group**, 
 
 ---
 
+## Customer Journey & Business Process Flow
+
+```mermaid
+flowchart LR
+    User(["Buyer / SME Customer"]) --> Home["Marketfront Storefront<br/>(Next.js 16 • Obsidian Glass)"]
+    Home --> Search["Search / Category Pills /<br/>Filter & Sort Panel"]
+    Search --> Type{"Item Type"}
+    Type -->|"Free App<br/>(D-Slim, TVKu, Ketuk2x...)"| AppModal["Detail Modal +<br/>Official Download / Repo Link"]
+    Type -->|"Service<br/>(Website, ERP, Mobile, Bot...)"| Est["Per-Product Feature Estimator<br/>(Auto IDR Price & Days)"]
+    Est --> Express["Optional: Faster Delivery (+25%)"]
+    Express --> Action{"Next Action"}
+    Action -->|"Diskusikan Sekarang"| Mail["Pre-filled Inquiry Email /<br/>Contact Form"]
+    Action -->|"Keranjang"| Cart["Slide-over Cart Drawer"]
+    Action -->|"Salin"| Copy["Copy Estimate Summary"]
+    Home <-->|"Live Catalog JSON"| Nest["NestJS Catalog API (:8201)"]
+```
+
+---
+
 ## Key Features
 
 - **Friendly, Non-Technical Buyer UX:** Plain everyday Indonesian copy (`Aplikasi HP`, `Jasa Pembuatan`, `Keuangan`, `Otomatisasi`, `Bisa Pilih Fitur`, `Terima Beres`, `Gratis`, `Bebas Iklan`) suitable for SMEs and general customers.

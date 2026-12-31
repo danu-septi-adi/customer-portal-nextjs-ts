@@ -35,6 +35,7 @@ flowchart LR
     Action -->|"Keranjang"| Cart["Slide-over Cart Drawer"]
     Action -->|"Salin"| Copy["Copy Estimate Summary"]
     Home <-->|"Live Catalog JSON"| Nest["NestJS Catalog API (:8201)"]
+    Search <-->|"Live DSL Search (180ms debounce)"| GoSearch["Go Gin Search API (:8503)"]
 ```
 
 ### System Data Handling Workflow
@@ -45,6 +46,7 @@ sequenceDiagram
     participant UI as Marketfront (Next.js 16)
     participant State as Client State (Filter/Cart/Estimator)
     participant API as NestJS Catalog API (:8201)
+    participant GoS as Go Gin Search API (:8503)
     participant Mail as Email / Contact Form
 
     Buyer->>UI: Open http://localhost:3000/
@@ -54,7 +56,14 @@ sequenceDiagram
     else API Offline
         UI-->>State: Use Static Snapshot Fallback
     end
-    UI->>State: Sync Category Pills, Search, Sort & Rating Filters
+    UI->>State: Sync Category Pills, Sort & Rating Filters
+    Buyer->>UI: Type Search Query (180ms debounce)
+    UI->>GoS: GET /api/v1/search?q=...&size=50
+    alt Go Search Online
+        GoS-->>UI: Ranked Hits (bool/multi_match DSL) + "Go Search Live" badge
+    else Go Search Offline
+        UI-->>State: Instant Local Client-Side Filter Fallback
+    end
     Buyer->>UI: Click "Cek Harga" on Service Card
     UI->>State: Load Per-Product Profile (serviceEstimatorConfig)
     Buyer->>UI: Toggle Features & Faster Delivery (+25%)

@@ -102,6 +102,7 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
   const [pageSize, setPageSize] = useState<number>(12);
   const [visibleLimit, setVisibleLimit] = useState<number>(18);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authToken, setAuthToken] = useState<string>('');
   const [authOpen, setAuthOpen] = useState(false);
   const [storage, setStorage] = useState<string>('loading');
   const [search, setSearch] = useState('');
@@ -197,8 +198,12 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
       })
         .then((r) => (r.ok ? r.json() : null))
         .then((json) => {
-          if (json?.user) setAuthUser(json.user);
-          else localStorage.removeItem('cg_auth_token');
+          if (json?.user) {
+            setAuthUser(json.user);
+            setAuthToken(token);
+          } else {
+            localStorage.removeItem('cg_auth_token');
+          }
         })
         .catch(() => {});
     } catch {}
@@ -206,6 +211,7 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
 
   const handleAuthSuccess = (token: string, user: AuthUser) => {
     setAuthUser(user);
+    setAuthToken(token);
     setAuthOpen(false);
     try { localStorage.setItem('cg_auth_token', token); } catch {}
     refreshCatalog();
@@ -213,7 +219,27 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
 
   const handleLogout = () => {
     setAuthUser(null);
+    setAuthToken('');
     try { localStorage.removeItem('cg_auth_token'); } catch {}
+  };
+
+  const deleteOwnProduct = async (slug: string, name: string) => {
+    if (!authToken) return;
+    if (!window.confirm(`Hapus produk "${name}" dari toko Anda?`)) return;
+    try {
+      const res = await fetch(`${cfg.catalogApi}/api/v1/products/${encodeURIComponent(slug)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        window.alert(j.message || 'Tidak memiliki izin menghapus produk ini.');
+        return;
+      }
+      refreshCatalog();
+    } catch {
+      window.alert('Gagal terhubung ke API katalog.');
+    }
   };
 
   const saveCfg = (next: typeof DEFAULT_SETTINGS) => {
@@ -924,6 +950,17 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
                     {formatPrice(p.price, p.isFree)}
                   </span>
                   <div className="flex gap-2">
+                    {authUser?.role === 'seller' && authUser.storeId && (p.storeId || 'store-official') === authUser.storeId && (
+                      <button
+                        type="button"
+                        onClick={() => deleteOwnProduct(p.slug, p.name)}
+                        aria-label={`Hapus ${p.name}`}
+                        title="Hapus produk toko saya"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-500/25 bg-rose-500/10 text-rose-400 transition hover:bg-rose-500/20"
+                      >
+                        <IconTrash className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => openChatForProduct(p)}
@@ -1219,6 +1256,9 @@ export default function MarketplaceClient({ initialProducts }: { initialProducts
         open={storeModalOpen}
         stores={stores}
         catalogApi={cfg.catalogApi}
+        authUser={authUser}
+        authToken={authToken}
+        onOpenAuth={() => setAuthOpen(true)}
         onClose={() => setStoreModalOpen(false)}
         onCreated={() => {
           refreshCatalog();
